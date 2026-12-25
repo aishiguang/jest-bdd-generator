@@ -313,4 +313,160 @@ describe('values', () => {
     },
     TIMEOUT
   );
+
+  /** A scenario with one parameter, and a test that passes when the value is not "wrong". */
+  function writeWords(cells: string[], values: string[], step = 'the word <word>') {
+    write(
+      'docs/features/words.feature',
+      `Feature: words\n\nScenario Outline: say\n  Given ${step}\n  Then it is right\n\nExamples:\n| word |\n${cells
+        .map((cell) => `| ${cell} |`)
+        .join('\n')}\n`
+    );
+    write(
+      'tests/words.test.ts',
+      `${IMPORTS}
+describe('words', () => {
+  test.each([${values.map((word) => `{ word: ${JSON.stringify(word)} }`).join(', ')}])('say', ({ word }) => {
+    //@Given ${step}
+    expect(typeof word).toBe('string');
+
+    //@Then it is right
+    expect(word).not.toBe('wrong');
+  });
+});
+`
+    );
+  }
+
+  test(
+    'tests that are not implemented yet',
+    async () => {
+      //@Given tests that gen-test created from a feature file
+      write('docs/features/math.feature', getFeature('math'));
+      expect(run('gen-test', 'pathGherkinInput=./docs/features/math.feature').status).toBe(0);
+
+      //@When calling gen-report
+      const { status, output } = genReport('math');
+
+      //@Then the scenario is reported as pending and not as passed
+      expect(output).toContain('1 scenario (1 pending)');
+      expect(output).toContain('2 steps (1 pending, 1 skipped)');
+
+      //@Then the command should exit with an error code
+      expect(status).toBe(1);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'tests that are implemented in part',
+    async () => {
+      //@Given a test with one implemented step and one step with a TODO
+      write('docs/features/math.feature', getFeature('math'));
+      write(
+        'tests/math.test.ts',
+        getTest('math').replace(
+          /(\/\/@Then it is done\n)\s+expect\(1\)\.toBe\(1\);/,
+          `$1    return 'pending';`
+        )
+      );
+
+      //@When calling gen-report
+      const { output } = genReport('math');
+
+      //@Then the first step is reported as passed and the second as pending
+      expect(output).toContain('2 steps (1 pending, 1 passed)');
+    },
+    TIMEOUT
+  );
+
+  test.each([
+    { cell: 'hello', value: 'hello' },
+    { cell: 'hello big world', value: 'hello big world' },
+    { cell: 'a/b (c) {d} 1.5', value: 'a/b (c) {d} 1.5' },
+    { cell: '007', value: '007' },
+    { cell: '', value: '' },
+    { cell: '"hello"', value: 'hello' }
+  ])(
+    'example text without quotes',
+    async ({ cell, value }) => {
+      //@Given a feature file with <cell> in its examples and a test with <value>
+      writeWords([cell], [value]);
+
+      //@When calling gen-report
+      const { status, output } = genReport('words');
+
+      //@Then the scenario is reported as passed
+      expect(output).toContain('1 scenario (1 passed)');
+      expect(status).toBe(0);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'each example without quotes has its own result',
+    async () => {
+      //@Given examples without quotes, where only the second one fails
+      writeWords(['right', 'wrong'], ['right', 'wrong']);
+
+      //@When calling gen-report
+      const { output } = genReport('words');
+
+      //@Then one scenario is reported as passed and one as failed
+      expect(output).toContain('2 scenarios (1 failed, 1 passed)');
+      expect(output).toContain('Given the word wrong');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'quotes around the parameter in the step',
+    async () => {
+      //@Given a step with "<word>" and examples without quotes
+      writeWords(['hello', 'big world'], ['hello', 'big world'], 'the word "<word>"');
+
+      //@When calling gen-report
+      const { output } = genReport('words');
+
+      //@Then the scenario is reported as passed
+      expect(output).toContain('2 scenarios (2 passed)');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'same step with text and numbers',
+    async () => {
+      //@Given two scenarios with the same step, one with text and one with numbers
+      writeWords(['hello', '5'], ['hello', '5']);
+      const feature = fs.readFileSync(path.join(cwd, 'docs/features/words.feature')).toString();
+      const tests = fs.readFileSync(path.join(cwd, 'tests/words.test.ts')).toString();
+      write(
+        'docs/features/words.feature',
+        `${feature}\nScenario Outline: count\n  Given the word <n>\n\nExamples:\n| n |\n| 5 |\n| 7 |\n`
+      );
+      write(
+        'tests/words.test.ts',
+        tests.replace(
+          /\}\);\n$/,
+          `  test.each([{ n: 5 }, { n: 7 }])('count', ({ n }) => {
+    //@Given the word <n>
+    expect(typeof n).toBe('number');
+  });
+});
+`
+        )
+      );
+
+      //@When calling gen-report
+      const { output } = genReport('words');
+
+      //@Then no step is ambiguous
+      expect(output).not.toContain('ambiguous');
+
+      //@Then both scenarios are reported as passed
+      expect(output).toContain('4 scenarios (4 passed)');
+    },
+    TIMEOUT
+  );
 });
