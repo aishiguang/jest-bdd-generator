@@ -118,7 +118,7 @@ Scenario: run a part of the tree
 Examples:
     | path                               | features               | report                                 |
     | "docs/features"                    | "round, floor, trim"   | "docs/reports/tests-report.html"       |
-    | "docs/features/math"               | "round, floor"         | "docs/reports/math/tests-report.html"      |
+    | "docs/features/math"               | "round, floor"         | "docs/reports/math/tests-report.html"  |
     | "docs/features/math/round.feature" | "round"                | "docs/reports/math/round-report.html"  |
 
 Scenario: files that are not used
