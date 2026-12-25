@@ -15,6 +15,17 @@ Scenario: generate tests CLI without tests input specified
     Then tests will be generated with a blank template
     And the file should have properly wrapped around `describe()`
 
+Scenario: generate tests CLI when the specified tests do not exist
+    Given a pathGherkinInput in the CLI
+    And pathTestsInput is <input>, which does not exist
+    When calling generate test API
+    Then a complete tests file is created at ./tests/math.test.ts
+    And the file has the import and the outermost `describe()`
+Examples:
+    | input                  |
+    | "./tests/math.test.ts" |
+    | "./tests"              |
+
 Scenario: generate tests CLI when the default tests file exists
     Given a pathGherkinInput in the CLI
     And pathTestsInput is not specified
