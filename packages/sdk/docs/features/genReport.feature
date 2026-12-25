@@ -78,31 +78,48 @@ Scenario: tests that are implemented in part
     When calling gen-report
     Then the first step is reported as passed and the second as pending
 
-Scenario: example text without quotes
+Scenario: cells of the examples are JavaScript or JSON
     Given a feature file with <cell> in its examples and a test with <value>
     When calling gen-report
     Then the scenario is reported as passed
 Examples:
-    | cell              | value           |
-    | "hello"           | "hello"         |
-    | "hello big world" | "hello big world" |
-    | "a/b (c) {d} 1.5" | "a/b (c) {d} 1.5" |
-    | "007"             | "007"           |
-    | ""                | ""              |
-    | "\\"hello\\""     | "hello"         |
+    | cell               | value              |
+    | "hello"            | "hello"            |
+    | "\\"hello\\""      | "'hello'"          |
+    | "[1, 2].join('/')" | "[1, 2].join('/')" |
+    | "hello.length"     | "hello.length"     |
+    | ""                 | "undefined"        |
 
-Scenario: each example without quotes has its own result
-    Given examples without quotes, where only the second one fails
+Scenario: text without quotes is not a string
+    Given a feature file with the cell hello and a test with the string "hello"
+    When calling gen-report
+    Then the scenario is not reported as passed
+    And the command should exit with an error code
+
+Scenario: identifiers and strings in the same examples
+    Given examples with an identifier and a string of the same name, where only the string fails
     When calling gen-report
     Then one scenario is reported as passed and one as failed
 
+Scenario: identifier that the tests do not define
+    Given tests that gen-test created from a cell with an identifier
+    When calling gen-report
+    Then the scenario is reported as failed, because the identifier is not defined
+    And the command should exit with an error code
+
 Scenario: quotes around the parameter in the step
-    Given a step with "<word>" and examples without quotes
+    Given a step with "<word>" and an identifier in the examples
     When calling gen-report
     Then the scenario is reported as passed
 
+Scenario: gen-doc writes identifiers without quotes
+    Given a test with identifiers, other expressions and strings in its examples
+    When calling gen-doc and then gen-report with its output
+    Then only the strings have quotes in the feature file
+    And every scenario of the tests is reported as passed
+
 Scenario: same step with text and numbers
-    Given two scenarios with the same step, one with text and one with numbers
+    Given two scenarios with the same step, one with an identifier and one with numbers
     When calling gen-report
     Then no step is ambiguous
     And both scenarios are reported as passed

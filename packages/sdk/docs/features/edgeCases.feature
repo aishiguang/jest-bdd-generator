@@ -104,13 +104,29 @@ Scenario: every style of Gherkin examples
     Then the generated tests are valid and have <expected>
 Examples:
     | style                 | expected                    |
-    | "plain text cells"    | "word: \"hello world\""     |
-    | "empty cells"         | "word: \"\""                |
+    | "text cells"          | "word: \"hello world\""     |
+    | "identifiers"         | "word: hello"               |
+    | "expressions"         | "word: [1, 2].length"       |
+    | "empty cells"         | "word: undefined"           |
     | "names with spaces"   | "\"my key\": myKey"         |
     | "names like keywords" | "class: _class"             |
     | "names like numbers"  | "\"1st\": _1st"             |
     | "several tables"      | "{ word: 1 }, { word: 2 }"  |
     | "no rows"             | "test(\"add\", async () =>" |
+
+Scenario: cell that is not JavaScript or JSON
+    Given a feature file with <cell> in its examples
+    When calling gen-test
+    Then a short message has the position and the text of the cell
+    And no tests file is created
+    And the command should exit with an error code
+Examples:
+    | cell              |
+    | "hello big world" |
+    | "it's"            |
+    | "a) + (b"         |
+    | "007"             |
+    | "1 // one"        |
 
 Scenario: step text that ends a comment
     Given a step with "*/" that another scenario already implements
