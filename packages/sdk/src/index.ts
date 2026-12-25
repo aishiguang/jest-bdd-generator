@@ -77,6 +77,9 @@ export async function runTests(options: {
     );
   }
 
+  // Steps that are not implemented yet are pending in the report, but only failures fail the run.
+  runConfiguration.runtime.strict = false;
+
   // const { plan } = await loadSources(runConfiguration.sources);
   // console.log(plan); return true;
   const support = await loadSupport(runConfiguration);

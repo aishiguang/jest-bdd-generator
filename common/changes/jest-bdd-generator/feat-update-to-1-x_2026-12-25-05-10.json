@@ -12,7 +12,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "gen-report exits with code 1 when a scenario does not pass, and writes a report with the error when Jest can't run the tests",
+      "comment": "gen-report exits with code 1 when a scenario fails, is undefined or has no Jest result, and writes a report with the error when Jest can't run the tests",
       "type": "major"
     },
     {
@@ -67,8 +67,8 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "gen-report shows steps that still have the `return 'pending'` of gen-test as pending instead of passed, and exits with code 1 for them",
-      "type": "major"
+      "comment": "gen-report shows steps that still have the `return 'pending'` of gen-test as pending instead of passed. Pending steps do not change the exit code",
+      "type": "minor"
     },
     {
       "packageName": "jest-bdd-generator",

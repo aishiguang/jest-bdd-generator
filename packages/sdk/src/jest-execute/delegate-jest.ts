@@ -389,14 +389,15 @@ export class DelegateJest {
         return s.parent === this.jest?.parent && s.sanitizedTitle === cucumberStepKey;
       })[this.jest.stepIndex[cucumberStepKey]] as StepWithSanTitle | undefined;
       if (!stepInScenario) {
-        // throw new Error(['Not Found', keyword, cucumberStepKey].join('/'))
-        return 'pending';
+        throw new Error(`The test of this scenario does not have the step "${keyword} ${step.value}".`);
       }
 
       if (delegate.jestError) {
         throw errorBuilder(delegate.jestError);
       } else if (!jestMappedResult) {
-        return 'pending';
+        throw new Error(
+          'Jest has no result for this scenario. Check that its title and examples are the same in the tests.'
+        );
       } else if (jestMappedResult.status === 'failed') {
         if (!delegate.isFailedInSteps(jestMappedResult.failureMessages, this.jest.parent)) {
           // No step is to blame, so the first one that runs reports the failure.
@@ -414,10 +415,8 @@ export class DelegateJest {
               return status;
             }
           }
-          return 'pending';
-        } else {
-          throw errorBuilder(jestMappedResult.failureMessages[0]);
         }
+        throw errorBuilder(jestMappedResult.failureMessages[0]);
       } else if (stepInScenario.isPending) {
         // Jest passes the test, because it has no assertion that can fail yet.
         return 'pending';
