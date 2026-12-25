@@ -3,9 +3,9 @@ Feature: path rules for features and tests
   Every feature and every tests file has a name: its path inside ./docs/features or ./tests, without the ending.
   Another folder given to a command takes the place of the default one, unless it is inside of it.
 
-  1. A file can be replaced by a series of files or by a folder: math, math.round and math/round.
-     A dot and a folder mean the same, so math.round and math/round are the same name.
-  2. A feature and a tests file match when one name starts with the other one, followed by a word break.
+  1. A name has parts, and only a dot or a folder separates them. So math.round and math/round are the same name.
+  2. A file can be replaced by a series of files or by a folder: math, math.round and math/round.
+     A feature and a tests file match when all the parts of one name are the start of the other one.
   3. Each tests file belongs to the feature with the closest name only.
   4. A folder is read with all of its subfolders, except hidden ones and node_modules.
 
@@ -15,13 +15,13 @@ Scenario: one feature with one or several tests files
     When calling gen-report with the feature file
     Then the scenarios of all these files are reported as passed
 Examples:
-    | files                                                    |
-    | "math.test.ts"                                           |
-    | "math.test.tsx"                                          |
-    | "math.round.test.ts, math.floor.test.tsx"                |
-    | "math/round.test.ts, math/deep/floor.test.ts"            |
-    | "math.test.ts, math/round.test.ts"                       |
-    | "math.test.ts, math.round.test.ts, math/floor.test.tsx"  |
+    | files                                                   |
+    | "math.test.ts"                                          |
+    | "math.test.tsx"                                         |
+    | "math.round.test.ts, math.floor.test.tsx"               |
+    | "math/round.test.ts, math/deep/floor.test.ts"           |
+    | "math.test.ts, math/round.test.ts"                      |
+    | "math.test.ts, math.round.test.ts, math/floor.test.tsx" |
 
 Scenario: several features with one tests file
     Given the feature files <features>, and no math.feature
@@ -29,9 +29,9 @@ Scenario: several features with one tests file
     When calling gen-report with the folder docs/features
     Then every scenario is reported as passed
 Examples:
-    | features                                   |
-    | "math.round.feature, math.floor.feature"   |
-    | "math/round.feature, math/floor.feature"   |
+    | features                                 |
+    | "math.round.feature, math.floor.feature" |
+    | "math/round.feature, math/floor.feature" |
 
 Scenario: features and tests in the same tree
     Given the feature file docs/features/<feature>
@@ -45,58 +45,54 @@ Examples:
     | "math.round.feature"      | "math/round.test.ts"      |
     | "math/deep/round.feature" | "math/deep/round.test.ts" |
 
-Scenario: a name ends at a word break
+Scenario: only a dot or a folder ends a part of a name
     Given only the feature file <feature> and the tests file <tests>
-    When looking for the tests of the feature
+    When calling gen-report with the feature file
     Then the tests file is used: <used>
 Examples:
     | feature        | tests                | used  |
-    | "log.feature"  | "log.test.ts"        | true  |
     | "log.feature"  | "log.error.test.ts"  | true  |
-    | "log.feature"  | "log-error.test.ts"  | true  |
     | "log.feature"  | "log/error.test.ts"  | true  |
     | "log.feature"  | "login.test.ts"      | false |
     | "log.feature"  | "login/form.test.ts" | false |
+    | "log.feature"  | "log-error.test.ts"  | false |
     | "log.feature"  | "log_in.test.ts"     | false |
-    | "log.feature"  | "log2.test.ts"       | false |
     | "log.feature"  | "logError.test.ts"   | false |
     | "log.feature"  | "blog.test.ts"       | false |
-    | "log.feature"  | "error-log.test.ts"  | false |
-
-  # A plain /\b/ only knows English letters, so it does not even match 数学.feature with 数学.test.ts.
-Scenario: names in every language
-    Given only the feature file <feature> and the tests file <tests>
-    When looking for the tests of the feature
-    Then the tests file is used: <used>
-Examples:
-    | feature        | tests                | used  |
-    | "数学.feature" | "数学.test.ts"       | true  |
+    | "log.feature"  | "error.log.test.ts"  | false |
     | "数学.feature" | "数学.round.test.ts" | true  |
     | "数学.feature" | "数学题.test.ts"     | false |
-    | "café.feature" | "café.test.ts"       | true  |
-    | "caf.feature"  | "café.test.ts"       | false |
-    | "c++.feature"  | "c++.test.ts"        | true  |
+    | "[id].feature" | "[id].test.tsx"      | true  |
 
 Scenario: the closest feature name gets the tests file
-    Given the feature files <features>
-    And the tests file <tests>
-    When looking for the feature of the tests file
-    Then only <owner> uses it
+    Given the feature files <features>, which have the same scenario
+    And the tests file <tests> with this scenario
+    When calling gen-report with each of the feature files
+    Then the scenario is only reported as passed for <owner>
 Examples:
-    | features                                   | tests                      | owner                |
-    | "user.feature"                             | "user-login.test.ts"       | "user.feature"       |
-    | "user.feature, user-login.feature"         | "user-login.test.ts"       | "user-login.feature" |
-    | "user.feature, user-login.feature"         | "user-login.error.test.ts" | "user-login.feature" |
-    | "user.feature, user-login.feature"         | "user.test.ts"             | "user.feature"       |
-    | "math.feature, math/round.feature"         | "math/round.test.ts"       | "math/round.feature" |
-    | "math.feature, math/round.feature"         | "math/floor.test.ts"       | "math.feature"       |
+    | features                           | tests                   | owner                |
+    | "user.feature, user.login.feature" | "user.login.test.ts"    | "user.login.feature" |
+    | "user.feature, user.login.feature" | "user/login/ok.test.ts" | "user.login.feature" |
+    | "user.feature, user.login.feature" | "user.test.ts"          | "user.feature"       |
+    | "math.feature, math/round.feature" | "math.round.test.ts"    | "math/round.feature" |
+    | "math.feature, math/round.feature" | "math/floor.test.ts"    | "math.feature"       |
 
-Scenario: the closest name also counts when only one feature is reported
-    Given the feature files user.feature and user-login.feature
-    And the tests files user.test.ts and user-login.test.ts, which have the same scenario name
-    And the scenario fails only in user-login.test.ts
-    When calling gen-report with only user.feature
+Scenario: the closest name also counts when several files have the scenario
+    Given the tests files math.test.ts and math.round.test.ts, which have the same scenario name
+    And the scenario fails only in math.round.test.ts
+    When calling gen-report with math.feature
     Then the scenario is reported as passed
+
+Scenario: the tree can start at the given folder
+    Given the feature file <feature> and the tests file <tests>
+    When calling gen-report with <args>
+    Then the scenario is reported as passed
+Examples:
+    | feature                           | tests                       | args                                                                    |
+    | "docs/features/math.feature"      | "tests/unit/math.test.ts"   | "pathFeatureInput=docs/features/math.feature pathTestsInput=tests/unit" |
+    | "docs/features/unit/math.feature" | "tests/math.test.ts"        | "pathFeatureInput=docs/features/unit/math.feature"                      |
+    | "docs/features/unit/math.feature" | "tests/math.test.ts"        | "pathFeatureInput=docs/features/unit"                                   |
+    | "specs/math/round.feature"        | "checks/math.round.test.ts" | "pathFeatureInput=specs pathTestsInput=checks"                          |
 
 Scenario: tests file that matches no feature
     Given the feature file math.feature and the tests file rounding.test.ts with its scenario
@@ -116,39 +112,33 @@ Scenario: run a part of the tree
     And only their tests files run in Jest
     And the report is <report>
 Examples:
-    | path                               | features               | report                                 |
-    | "docs/features"                    | "round, floor, trim"   | "docs/reports/tests-report.html"       |
-    | "docs/features/math"               | "round, floor"         | "docs/reports/math/tests-report.html"  |
-    | "docs/features/math/round.feature" | "round"                | "docs/reports/math/round-report.html"  |
+    | path                               | features             | report                                |
+    | "docs/features"                    | "round, floor, trim" | "docs/reports/tests-report.html"      |
+    | "docs/features/math"               | "round, floor"       | "docs/reports/math/tests-report.html" |
+    | "docs/features/math/round.feature" | "round"              | "docs/reports/math/round-report.html" |
 
 Scenario: files that are not used
     Given a tests folder with math/round.test.ts and <other>
     When calling <command> with the tests folder
     Then only math/round.test.ts is used
 Examples:
-    | command        | other                              |
-    | "gen-report"   | "math/helpers.ts"                  |
-    | "gen-report"   | "math/README.md"                   |
-    | "gen-report"   | ".cache/round.test.ts"             |
-    | "gen-report"   | "node_modules/lib/round.test.ts"   |
-    | "gen-doc"      | "math/helpers.ts"                  |
-    | "gen-comments" | "node_modules/lib/round.test.ts"   |
-
-  # gen-report already reads these today. The other commands do not.
-Scenario: gen-report still reads spec files
-    Given the feature file math.feature and the tests file math.spec.ts
-    When calling gen-report with the feature file
-    Then the scenario is reported as passed
+    | command        | other                            |
+    | "gen-report"   | "math/helpers.ts"                |
+    | "gen-report"   | "math/README.md"                 |
+    | "gen-report"   | ".cache/round.test.ts"           |
+    | "gen-report"   | "node_modules/lib/round.test.ts" |
+    | "gen-doc"      | "math/helpers.ts"                |
+    | "gen-comments" | "node_modules/lib/round.test.ts" |
 
 Scenario: a folder keeps its tree in the output
     Given <input> with math/round and text/round
     When calling <command> with the folder and an empty output folder
     Then the output folder has <first> and <second>
 Examples:
-    | command        | input             | first                 | second                |
-    | "gen-test"     | "a docs/features" | "math/round.test.ts"  | "text/round.test.ts"  |
-    | "gen-doc"      | "a tests folder"  | "math/round.feature"  | "text/round.feature"  |
-    | "gen-comments" | "a tests folder"  | "math/round.test.ts"  | "text/round.test.ts"  |
+    | command        | input             | first                | second               |
+    | "gen-test"     | "a docs/features" | "math/round.test.ts" | "text/round.test.ts" |
+    | "gen-doc"      | "a tests folder"  | "math/round.feature" | "text/round.feature" |
+    | "gen-comments" | "a tests folder"  | "math/round.test.ts" | "text/round.test.ts" |
 
 Scenario: React tests keep their ending
     Given the tests file tests/button.test.tsx with JSX and the feature file button.feature
@@ -187,9 +177,13 @@ Scenario: two tests files for the same output
     And the command should exit with an error code
 
 Scenario: feature without tests in a batch
-    Given the feature files math/round.feature and math/floor.feature
+    Given the feature files math/round.feature and math/floor.feature with <steps>
     And a tests file only for round
     When calling gen-report with the folder docs/features/math
-    Then round is reported as passed and floor as undefined
+    Then round is reported as passed and floor as <result>
     And a short message names math/floor.feature and the tests file it needs
     And the command should exit with an error code
+Examples:
+    | steps             | result      |
+    | "the same steps"  | "failed"    |
+    | "different steps" | "undefined" |
