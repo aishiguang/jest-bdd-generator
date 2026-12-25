@@ -64,6 +64,16 @@
       "packageName": "jest-bdd-generator",
       "comment": "gen-doc names the feature file after the specified tests file, and does not replace a feature file when there are no tests",
       "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report shows steps that still have the `return 'pending'` of gen-test as pending instead of passed, and exits with code 1 for them",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report matches example text without quotes in feature files",
+      "type": "minor"
     }
   ],
   "packageName": "jest-bdd-generator"

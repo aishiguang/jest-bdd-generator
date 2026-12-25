@@ -28,13 +28,33 @@ type StepWithSanTitle = Step & {
 /** Characters with a meaning in Cucumber Expressions: optional text, alternatives, parameters and escapes. */
 const EXPRESSION_SYNTAX = /[\\/(){}]/g;
 
+const QUOTED_TEXT = `"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'`;
+
+/** The name of the Cucumber parameter type for the text of the examples. */
+const TEXT_TYPE = 'exampleText';
+
+/**
+ * The text values in the examples of all the test files. A feature file can have them without quotes, and matching
+ * only these values keeps a step from matching the text of other steps.
+ */
+const exampleTexts = new Set<string>();
+
+function getTextPattern(): string {
+  // The longest one first, because a value can be the start of another one.
+  const texts = [...exampleTexts].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  return [QUOTED_TEXT, ...texts].join('|');
+}
+
 /** The parameter types used in the step definitions, and what they match in the text of a step. */
 const PARAM_PATTERNS: Record<string, string> = {
-  '{string}': `("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')`,
   '{float}': '(-?\\d*\\.?\\d+(?:[eE][+-]?\\d+)?)',
   '{}': '(.*)'
 };
-const PARAM_TYPES = /(\{string\}|\{float\}|\{\})/;
+const PARAM_TYPES = /(\{exampleText\}|\{float\}|\{\})/;
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function escapeExpression(text: string): string {
   return text.replace(EXPRESSION_SYNTAX, '\\$&');
@@ -44,9 +64,10 @@ function escapeExpression(text: string): string {
 function expressionToRegExp(expression: string): RegExp {
   const source = expression
     .split(PARAM_TYPES)
-    .map(
-      (part) =>
-        PARAM_PATTERNS[part] ?? part.replace(/\\([\\/(){}])/g, '$1').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .map((part) =>
+      part === `{${TEXT_TYPE}}`
+        ? `(${getTextPattern()})`
+        : (PARAM_PATTERNS[part] ?? escapeRegExp(part.replace(/\\([\\/(){}])/g, '$1')))
     )
     .join('');
   return new RegExp(`^${source}$`);
@@ -57,7 +78,7 @@ function getParamType(values: ExampleValue[]): string {
   if (values.every((value) => typeof value === 'number')) {
     return '{float}';
   }
-  return values.every((value) => typeof value === 'string') ? '{string}' : '{}';
+  return values.every((value) => typeof value === 'string') ? `{${TEXT_TYPE}}` : '{}';
 }
 
 /** Reads a value captured by `PARAM_PATTERNS`. */
@@ -68,6 +89,11 @@ function parseParam(value: string): ExampleValue {
     const number = Number(value);
     return Number.isNaN(number) ? value.replace(/^(["'])(.*)\1$/, '$2') : number;
   }
+}
+
+/** Whether the text of a step has this example value, with or without the quotes of the feature file. */
+function isSameValue(text: string, value: ExampleValue): boolean {
+  return text === value || parseParam(text) === value;
 }
 
 /** Escapes a path for the patterns of Jest. Backslashes are left alone: Jest handles the ones of Windows. */
@@ -255,6 +281,11 @@ export class DelegateJest {
     this.steps = steps;
     this.cachedResult = this.main(steps);
     const scenarios = steps.filter((step) => step.key === 'Scenario');
+    scenarios
+      .flatMap(({ examples }) => examples ?? [])
+      .flatMap((row) => Object.values(row))
+      .filter((value): value is string => typeof value === 'string')
+      .forEach((value) => exampleTexts.add(value));
 
     steps.filter(isDefinableStep).forEach((step) => {
       const parent = scenarios.find((s) => s.value === step.parent);
@@ -292,7 +323,7 @@ export class DelegateJest {
     const { steps } = this;
     const jestScenario = steps.find((step) => step.key === 'Scenario' && step.value === pickle.name);
 
-    const examplesScenario: Record<string, ExampleValue> = {};
+    const examplesScenario: Record<string, string> = {};
     const pickleSteps = [...pickle.steps];
     const relatedSteps = steps.filter((s) => s.parent === pickle.name);
     relatedSteps.forEach((jestStep) => {
@@ -304,7 +335,7 @@ export class DelegateJest {
       this.matchStepName(jestStep, pickleSteps, (values, idx) => {
         values.forEach((v, i) => {
           if (keys[i]) {
-            examplesScenario[keys[i]] = parseParam(v);
+            examplesScenario[keys[i]] = v;
           }
         });
 
@@ -314,7 +345,7 @@ export class DelegateJest {
     });
     const exampleIndex = jestScenario?.examples?.findIndex((v) => {
       for (const k in examplesScenario) {
-        if (v[k] !== examplesScenario[k]) {
+        if (!isSameValue(examplesScenario[k], v[k])) {
           return false;
         }
       }
@@ -387,6 +418,9 @@ export class DelegateJest {
         } else {
           throw errorBuilder(jestMappedResult.failureMessages[0]);
         }
+      } else if (stepInScenario.isPending) {
+        // Jest passes the test, because it has no assertion that can fail yet.
+        return 'pending';
       } else {
         return jestMappedResult.status;
       }
@@ -405,6 +439,30 @@ export class DelegateJest {
 
 function isDefinableStep(step: Step): boolean {
   return step.key === 'Given' || step.key === 'When' || step.key === 'Then';
+}
+
+/**
+ * Scenarios can share a step, but have text in one and numbers in another. Both would match the number 5, so these
+ * steps get the parameter type that matches everything.
+ */
+function unifyParamTypes(steps: StepWithSanTitle[]): void {
+  const groups = new Map<string, StepWithSanTitle[]>();
+  steps
+    .filter((step) => step.stepParams)
+    .forEach((step) => {
+      const generalTitle = step.sanitizedTitle
+        .split(PARAM_TYPES)
+        .map((part) => (PARAM_TYPES.test(part) ? '{}' : part));
+      const key = generalTitle.join('');
+      groups.set(key, [...(groups.get(key) ?? []), step]);
+    });
+  groups.forEach((group, generalTitle) => {
+    if (new Set(group.map((step) => step.sanitizedTitle)).size > 1) {
+      group.forEach((step) => {
+        step.sanitizedTitle = generalTitle;
+      });
+    }
+  });
 }
 
 /**
@@ -429,6 +487,14 @@ export function registerDelegates(): void {
     .flatMap((delegate) => delegate.steps)
     .filter(isDefinableStep)
     .map((step) => ({ text: step.value, step }));
+  unifyParamTypes(definitions.map(({ step }) => step));
+  if (definitions.some(({ step }) => step.sanitizedTitle.includes(`{${TEXT_TYPE}}`))) {
+    cucumber.defineParameterType({
+      name: TEXT_TYPE,
+      regexp: new RegExp(getTextPattern()),
+      useForSnippets: false
+    });
+  }
   const [registrar] = delegates;
   registrar.dedupeStepName(definitions).forEach(({ step }) => registrar.registerStepDefinition(step));
 }

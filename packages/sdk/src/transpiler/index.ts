@@ -59,6 +59,16 @@ function compareNodes(node1: ts.Node, node2: ts.Node): boolean {
   return true;
 }
 
+/** Whether a statement is `return 'pending'`, which gen-test writes for the steps that are not implemented. */
+function isReturnPending(statement: ts.Statement): boolean {
+  return (
+    ts.isReturnStatement(statement) &&
+    !!statement.expression &&
+    ts.isStringLiteralLike(statement.expression) &&
+    statement.expression.text === 'pending'
+  );
+}
+
 function searchCallName(node: ISearchableExpression): string | string[] | void {
   if (ts.isParenthesizedExpression(node) && ts.isBinaryExpression(node.expression)) {
     return searchCallName(node.expression.right as ts.Identifier | ts.ParenthesizedExpression);
@@ -222,7 +232,8 @@ export class Transpile {
   public get steps(): Step[] {
     return this.output.map((s) => {
       const { key, value, host, parent, pos, examples } = s;
-      return { key, value, host, parent, pos, examples };
+      const isPending = s.sourceCode?.statements?.some(isReturnPending) || undefined;
+      return { key, value, host, parent, pos, examples, isPending };
     });
   }
   public get uniqueSteps(): Step[] {

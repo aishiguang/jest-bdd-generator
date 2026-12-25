@@ -16,6 +16,8 @@ export type ExampleValue = string | number | boolean | null;
 export type IStep = {
   /** Parameters the step referenced */
   stepParams?: string[];
+  /** The step only has the `return 'pending'` of the generated template, so it is not implemented yet. */
+  isPending?: boolean;
   /** Gherkin keyword */
   key: IStepKey;
   value: string;
