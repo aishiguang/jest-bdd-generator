@@ -429,4 +429,27 @@ exports.runCLI = (...args) => {
     //@Then the command should exit with an error code
     expect(status).toBe(1);
   });
+
+  test.each([
+    { version: '24.9.0' },
+    { version: '25.5.4' },
+    { version: '26.6.3' },
+    { version: '27.5.1' },
+    { version: '28.1.3' },
+    { version: '29.0.0' },
+    { version: '30.0.0' }
+  ])('updating to 1.x in a project with an older Jest', async ({ version }) => {
+    //@Given a project that uses Jest <version>
+    const toNumber = (v: string): number =>
+      v.split('.').reduce((total, part) => total * 1000 + Number(part), 0);
+
+    //@When updating jest-bdd-generator to 1.x
+    const range = packageJson.peerDependencies.jest.match(/^>=(\d+\.\d+\.\d+) <(\d+\.\d+\.\d+)$/);
+    expect(range).not.toBeNull();
+
+    //@Then the project can keep its Jest version
+    // npm refuses to install the update when the version is out of the peer range.
+    expect(toNumber(version)).toBeGreaterThanOrEqual(toNumber(range[1]));
+    expect(toNumber(version)).toBeLessThan(toNumber(range[2]));
+  });
 });
