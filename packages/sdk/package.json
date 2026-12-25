@@ -30,6 +30,7 @@
     "build:test": "npx gen-test pathTestsinput=./tests/generateTests.test.ts pathGherkinInput=./docs/features/generateTests.feature pathOutput=./tests/generateTests.test.ts",
     "dev": "modern dev",
     "test": "npx jest generateTests",
+    "test:publish": "npx jest publish",
     "doc": "ts-node tools/export-api-doc ",
     "lint": "eslint .",
     "lint:error": "eslint . --quiet"
@@ -92,6 +93,7 @@
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "react-is": "^18.0.0",
+    "js-yaml": "^4.1.0",
     "monaco-editor": "^0.51.0",
     "@jest/globals": "~29.7.0",
     "@jest/test-result": "^27.1.5",
@@ -99,6 +101,7 @@
     "@modern-js/module-tools": "^2.48.1",
     "@monaco-editor/react": "4.6.0",
     "@types/jest": "^27.5.2",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.11.19",
     "@types/pako": "~2.0.3",
     "@types/react": "^18.0.0",
