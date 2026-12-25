@@ -59,6 +59,18 @@ Scenario: tests that are not implemented yet
     Given tests that gen-test created from a feature file
     When calling gen-report
     Then the scenario is reported as pending and not as passed
+    And the command should exit without an error code
+
+Scenario: pending and failed tests together
+    Given a test that is not implemented yet and a test that fails
+    When calling gen-report
+    Then one scenario is reported as pending and one as failed
+    And the command should exit with an error code
+
+Scenario: example that the tests do not have
+    Given a feature file with an example that is not in the test
+    When calling gen-report
+    Then the scenario is reported as failed, because Jest has no result for it
     And the command should exit with an error code
 
 Scenario: tests that are implemented in part
