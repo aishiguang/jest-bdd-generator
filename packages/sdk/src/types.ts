@@ -6,6 +6,11 @@ import * as ts from 'typescript';
 export type IStepKey = 'Given' | 'When' | 'Then' | 'Examples' | 'Scenario' | 'Feature';
 
 /**
+ * Value of an Examples cell. Other expressions of the source code are kept as text.
+ */
+export type ExampleValue = string | number | boolean | null;
+
+/**
  * Interface of Step.
  */
 export type IStep = {
@@ -18,7 +23,7 @@ export type IStep = {
    * Examples data for Scenario Outline.
    * Undefined if not an Outline Scenario.
    */
-  examples?: Array<Record<string, string | number>>;
+  examples?: Array<Record<string, ExampleValue>>;
   /**
    * Removed special characters from the title to make it suitable for file names or identifiers.
    */
@@ -80,7 +85,7 @@ export type IStep = {
  */
 export type ExampleStep = {
   key: 'Examples' | 'Scenario';
-  examples: Array<Record<string, string | number>>;
+  examples: Array<Record<string, ExampleValue>>;
 } & IStep;
 
 export type Step = ExampleStep | IStep;

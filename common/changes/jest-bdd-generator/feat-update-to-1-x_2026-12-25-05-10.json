@@ -29,6 +29,21 @@
       "packageName": "jest-bdd-generator",
       "comment": "Add a unified CLI entry with the subcommands report, doc, test and comments",
       "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report supports several test files that share steps, reports failures in hooks and timeouts as failed instead of passed, and reads boolean, null and mixed examples",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-doc writes valid Gherkin, with the examples after the steps, so that gen-report can use its output",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Accept paths without a leading ./ in all commands",
+      "type": "patch"
     }
   ],
   "packageName": "jest-bdd-generator"

@@ -40,10 +40,12 @@ export async function runTests(options: {
         [`${featureBookName}-report.html`]: 'html'
       };
 
-      // filter *.test.ts with featureName
-      runConfiguration.support.requirePaths = runConfiguration.support.requirePaths?.filter(
-        (filename) => path.basename(filename).indexOf(featureBookName) !== -1
-      );
+      // filter *.test.ts with featureName, unless a certain test file is specified
+      if (options.pathTestsInput && fs.lstatSync(options.pathTestsInput).isDirectory()) {
+        runConfiguration.support.requirePaths = runConfiguration.support.requirePaths?.filter(
+          (filename) => path.basename(filename).indexOf(featureBookName) !== -1
+        );
+      }
     }
   }
 
@@ -69,6 +71,12 @@ export async function runTests(options: {
       runConfiguration.formats.files[k] = filesFormats[key];
     });
   }
+  if (runConfiguration.support.requirePaths?.length) {
+    runConfiguration.support.requirePaths.push(
+      path.join(__dirname, `./jest-execute/register-delegates${path.extname(__filename)}`)
+    );
+  }
+
   // const { plan } = await loadSources(runConfiguration.sources);
   // console.log(plan); return true;
   const support = await loadSupport(runConfiguration);

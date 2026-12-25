@@ -4,7 +4,8 @@
 import type { AggregatedResult, AssertionResult } from '@jest/test-result';
 import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
-import { Step, Result, ExampleStep } from '../types';
+import * as path from 'path';
+import { Step, Result, ExampleStep, ExampleValue } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
 type StepContext = {
@@ -13,6 +14,7 @@ type StepContext = {
     exampleIndex?: number;
     parent: string;
     jestMappedResult?: AssertionResult;
+    delegate: DelegateJest;
   };
 };
 
@@ -29,9 +31,10 @@ const EXPRESSION_SYNTAX = /[\\/(){}]/g;
 /** The parameter types used in the step definitions, and what they match in the text of a step. */
 const PARAM_PATTERNS: Record<string, string> = {
   '{string}': `("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')`,
-  '{float}': '(-?\\d*\\.?\\d+(?:[eE][+-]?\\d+)?)'
+  '{float}': '(-?\\d*\\.?\\d+(?:[eE][+-]?\\d+)?)',
+  '{}': '(.*)'
 };
-const PARAM_TYPES = /(\{string\}|\{float\})/;
+const PARAM_TYPES = /(\{string\}|\{float\}|\{\})/;
 
 function escapeExpression(text: string): string {
   return text.replace(EXPRESSION_SYNTAX, '\\$&');
@@ -49,9 +52,27 @@ function expressionToRegExp(expression: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
-/** Reads a value captured by `PARAM_PATTERNS`, in the same form as the examples of the Jest source code. */
-function parseParam(value: string): string | number {
-  return /^["']/.test(value) ? value.slice(1, -1).replace(/\\(["'])/g, '$1') : Number(value);
+/** The parameter type that matches every example of a column. */
+function getParamType(values: ExampleValue[]): string {
+  if (values.every((value) => typeof value === 'number')) {
+    return '{float}';
+  }
+  return values.every((value) => typeof value === 'string') ? '{string}' : '{}';
+}
+
+/** Reads a value captured by `PARAM_PATTERNS`. */
+function parseParam(value: string): ExampleValue {
+  try {
+    return JSON.parse(value);
+  } catch {
+    const number = Number(value);
+    return Number.isNaN(number) ? value.replace(/^(["'])(.*)\1$/, '$2') : number;
+  }
+}
+
+/** Escapes a path for the patterns of Jest. Backslashes are left alone: Jest handles the ones of Windows. */
+function toPathPattern(filename: string): string {
+  return `${filename.replace(/[.*+?^${}()|[\]]/g, '\\$&')}$`;
 }
 
 /**
@@ -62,8 +83,13 @@ function loadJest(): { runCLI: typeof runCLI } {
   return require(require.resolve('jest', { paths: [process.cwd(), __dirname] }));
 }
 
+/** The test files loaded so far, waiting for `registerDelegates`. */
+const pendingDelegates: DelegateJest[] = [];
+
 export class DelegateJest {
   filename: string;
+  steps: StepWithSanTitle[] = [];
+  cachedResult: Promise<AssertionResult[]> = Promise.resolve([]);
   jestMappedResult: Result[] = [];
   /** Why Jest has no results, when it could not run the test file. */
   jestError?: string;
@@ -84,7 +110,7 @@ export class DelegateJest {
   }
   async main(gherkinMap: Step[] = []): Promise<AssertionResult[]> {
     try {
-      const { results } = await this.jesting([this.filename]);
+      const { results } = await this.jesting([toPathPattern(this.filename)]);
       const transformed = this.transformResult(results, gherkinMap);
       if (transformed.length === 0) {
         this.jestError =
@@ -146,17 +172,12 @@ export class DelegateJest {
     const lines = msg.split('\n');
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      const stackPosition = line.match(/\s+at .*?(\S+):(\d+:\d+)\)*?$/);
-      if (!stackPosition) {
+      const idxFilename = line.match(/^\s+at /) ? line.lastIndexOf(`${this.filename}:`) : -1;
+      const stackPosition = line.substring(idxFilename + this.filename.length).match(/^:(\d+):(\d+)/);
+      if (idxFilename === -1 || !stackPosition) {
         continue;
       } else {
-        const fileName = stackPosition[1];
-        if (!fileName.match(this.filename)) {
-          continue;
-        }
-        const [lineNumber, colNumber] = (stackPosition[2]?.split(':')?.map((v) => Number(v) - 1) as
-          | [number, number]
-          | null) ?? [0, 0];
+        const [lineNumber, colNumber] = [Number(stackPosition[1]) - 1, Number(stackPosition[2]) - 1];
         if (
           step.pos.end.line < lineNumber ||
           (step.pos.end.line === lineNumber && step.pos.end.character < colNumber)
@@ -186,9 +207,9 @@ export class DelegateJest {
 
     title.match(/<[^<>]+>/g)?.forEach((p) => {
       const valKey = p.replace(/<|>/g, '');
-      const examplesValue = params?.[0]?.[valKey];
-      if (examplesValue !== undefined) {
-        const typeOfValue = typeof examplesValue === 'number' ? '{float}' : '{string}';
+      const examplesValues = params?.map((row) => row[valKey]).filter((value) => value !== undefined);
+      if (examplesValues?.length) {
+        const typeOfValue = getParamType(examplesValues);
         cucumberStepKey = cucumberStepKey.replace(escapeExpression(p), typeOfValue);
         stepParams.push(valKey);
       }
@@ -229,90 +250,96 @@ export class DelegateJest {
     );
   }
 
+  /** Collects the steps of one test file and starts its Jest run. `registerDelegates` hands them to Cucumber. */
   delegateTo(steps: StepWithSanTitle[]): void {
-    const cachedResult = this.main(steps);
-    const matchStepName = this.matchStepName;
-
-    // The first scenario waits for the whole Jest run, which has its own timeouts.
-    cucumber.Before<StepContext>({ timeout: -1 }, async function (scenario) {
-      const jestScenario = steps.find(
-        (step) => step.key === 'Scenario' && step.value === scenario.pickle.name
-      );
-
-      const examplesScenario: Record<string, string | number> = {};
-      const pickleSteps = [...scenario.pickle.steps];
-      const relatedSteps = steps.filter((s) => s.parent === scenario.pickle.name);
-      relatedSteps.forEach((jestStep) => {
-        if (!jestStep.stepParams) {
-          return;
-        }
-        const jStep = jestStep as StepWithSanTitle & {
-          stepParams: Exclude<StepWithSanTitle['stepParams'], undefined>;
-        };
-
-        matchStepName(jStep, pickleSteps, (values, idx) => {
-          const keys = jStep.stepParams;
-          values.forEach((v, i) => {
-            // const valueType = typeof jestScenario?.examples?.[0][keys[i]];
-            // if (valueType === 'string') {
-            //   examplesScenario[keys[i]] = v.replace(/^"|"$/g, '');
-            // } else if (valueType === 'number') {
-            //   examplesScenario[keys[i]] = Number(v);
-            // }
-            if (keys[i]) {
-              examplesScenario[keys[i]] = parseParam(v);
-            }
-          });
-
-          pickleSteps.splice(idx, 1);
-          return true;
-        });
-      });
-      const exampleIndex = jestScenario?.examples?.findIndex((v) => {
-        for (const k in examplesScenario) {
-          if (v[k] !== examplesScenario[k]) {
-            return false;
-          }
-        }
-        return true;
-      });
-
-      const result = await cachedResult;
-      const arrJestMappedResult = result.filter((r) => {
-        return r.title === scenario.pickle.name;
-      });
-      const jestMappedResult = arrJestMappedResult[exampleIndex ?? 0];
-      this.jest = (this.jest as StepContext['jest'] | null) || {
-        stepIndex: {},
-        exampleIndex,
-        parent: scenario.pickle.name,
-        jestMappedResult
-      };
-    });
-    const dedupe: { text: string; step: StepWithSanTitle }[] = [];
+    this.steps = steps;
+    this.cachedResult = this.main(steps);
     const scenarios = steps.filter((step) => step.key === 'Scenario');
 
-    steps.forEach((step) => {
-      const keyword = step.key as 'Given' | 'When' | 'Then';
-      const title = step.value;
-      if (cucumber[keyword]) {
-        const parent = scenarios.find((s) => s.key === 'Scenario' && s.value === step.parent);
-
-        const { cucumberStepKey, stepParams } = this.sanitizeTitle(title, parent?.examples);
-        step.sanitizedTitle = cucumberStepKey;
-        step.stepParams = stepParams;
-        dedupe.push({ text: title, step });
-      }
+    steps.filter(isDefinableStep).forEach((step) => {
+      const parent = scenarios.find((s) => s.value === step.parent);
+      const { cucumberStepKey, stepParams } = this.sanitizeTitle(step.value, parent?.examples);
+      step.sanitizedTitle = cucumberStepKey;
+      step.stepParams = stepParams;
     });
-    this.dedupeStepName(dedupe).forEach(({ step }) => {
-      this.registerStepDefinition(step, steps);
-    });
+    pendingDelegates.push(this);
   }
 
-  registerStepDefinition(step: StepWithSanTitle, allSteps: StepWithSanTitle[]): void {
-    const traceErrorFromMessage: DelegateJest['traceErrorFromMessage'] =
-      this.traceErrorFromMessage.bind(this);
-    const getJestError = (): string | undefined => this.jestError;
+  /**
+   * How well this test file fits a scenario, or 0 when it doesn't have the scenario at all.
+   * Test files can share scenario names, so the file name decides first, then the Feature name.
+   */
+  matchScore({ pickle, gherkinDocument }: cucumber.ITestCaseHookParameter): number {
+    if (!this.steps.some((s) => s.key === 'Scenario' && s.value === pickle.name)) {
+      return 0;
+    }
+    const featureFile = path.basename(pickle.uri, '.feature');
+    const testFile = path.basename(this.filename);
+    let score = 1;
+    if (testFile.replace(/(\.(test|spec))?\.[^.]+$/, '') === featureFile) {
+      score += 4;
+    } else if (testFile.includes(featureFile)) {
+      score += 2;
+    }
+    if (this.steps.some((s) => s.key === 'Feature' && s.value === gherkinDocument.feature?.name)) {
+      score += 1;
+    }
+    return score;
+  }
+
+  /** Finds the Jest result of a scenario, by the values of its examples if there are any. */
+  async createContext({ pickle }: cucumber.ITestCaseHookParameter): Promise<StepContext['jest']> {
+    const { steps } = this;
+    const jestScenario = steps.find((step) => step.key === 'Scenario' && step.value === pickle.name);
+
+    const examplesScenario: Record<string, ExampleValue> = {};
+    const pickleSteps = [...pickle.steps];
+    const relatedSteps = steps.filter((s) => s.parent === pickle.name);
+    relatedSteps.forEach((jestStep) => {
+      const keys = jestStep.stepParams;
+      if (!keys) {
+        return;
+      }
+
+      this.matchStepName(jestStep, pickleSteps, (values, idx) => {
+        values.forEach((v, i) => {
+          if (keys[i]) {
+            examplesScenario[keys[i]] = parseParam(v);
+          }
+        });
+
+        pickleSteps.splice(idx, 1);
+        return true;
+      });
+    });
+    const exampleIndex = jestScenario?.examples?.findIndex((v) => {
+      for (const k in examplesScenario) {
+        if (v[k] !== examplesScenario[k]) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const result = await this.cachedResult;
+    const arrJestMappedResult = result.filter((r) => r.title === pickle.name);
+    return {
+      stepIndex: {},
+      exampleIndex,
+      parent: pickle.name,
+      jestMappedResult: arrJestMappedResult[exampleIndex ?? 0],
+      delegate: this
+    };
+  }
+
+  /** Whether the failure happened in one of the steps, and not in a hook or because of a timeout. */
+  isFailedInSteps(failureMessages: string[], scenarioName: string): boolean {
+    return this.steps
+      .filter((step) => isDefinableStep(step) && step.parent === scenarioName)
+      .some((step) => failureMessages.some((msg) => this.traceErrorFromMessage(msg, step) === 'failed'));
+  }
+
+  registerStepDefinition(step: StepWithSanTitle): void {
     type ICallback = Parameters<typeof fnStepDefinition>[2];
     const keyword = step.key as 'Given' | 'When' | 'Then';
     const fnStepDefinition: typeof cucumber.defineStep<StepContext> = cucumber[keyword];
@@ -322,7 +349,8 @@ export class DelegateJest {
       // console.log('=====call=====', step.key, cucumberStepKey)
 
       this.jest.stepIndex[cucumberStepKey] = (this.jest.stepIndex[cucumberStepKey] ?? -1) + 1;
-      const stepInScenario = allSteps.filter((s) => {
+      const { delegate, jestMappedResult } = this.jest;
+      const stepInScenario = delegate.steps.filter((s) => {
         return s.parent === this.jest?.parent && s.sanitizedTitle === cucumberStepKey;
       })[this.jest.stepIndex[cucumberStepKey]] as StepWithSanTitle | undefined;
       if (!stepInScenario) {
@@ -330,16 +358,20 @@ export class DelegateJest {
         return 'pending';
       }
 
-      const { jestMappedResult } = this.jest;
-      const jestError = getJestError();
-      if (jestError) {
-        throw errorBuilder(jestError);
+      if (delegate.jestError) {
+        throw errorBuilder(delegate.jestError);
       } else if (!jestMappedResult) {
         return 'pending';
       } else if (jestMappedResult.status === 'failed') {
-        if (stepInScenario.host) {
+        if (!delegate.isFailedInSteps(jestMappedResult.failureMessages, this.jest.parent)) {
+          // No step is to blame, so the first one that runs reports the failure.
+          throw errorBuilder(jestMappedResult.failureMessages[0]);
+        } else if (stepInScenario.host) {
           for (let idxMsg = 0; idxMsg < jestMappedResult.failureMessages.length; idxMsg++) {
-            const status = traceErrorFromMessage(jestMappedResult.failureMessages[idxMsg], stepInScenario);
+            const status = delegate.traceErrorFromMessage(
+              jestMappedResult.failureMessages[idxMsg],
+              stepInScenario
+            );
             if (status === 'failed') {
               throw errorBuilder(jestMappedResult.failureMessages[idxMsg]);
             }
@@ -365,6 +397,36 @@ export class DelegateJest {
 
     fnStepDefinition(cucumberStepKey, callback);
   }
+}
+
+function isDefinableStep(step: Step): boolean {
+  return step.key === 'Given' || step.key === 'When' || step.key === 'Then';
+}
+
+/**
+ * Registers the steps of all the loaded test files. Cucumber keeps one global list of step definitions,
+ * so a step that several test files share must be registered only once.
+ */
+export function registerDelegates(): void {
+  const delegates = pendingDelegates.splice(0);
+  if (delegates.length === 0) {
+    return;
+  }
+
+  // The first scenario waits for the whole Jest run, which has its own timeouts.
+  cucumber.Before<StepContext>({ timeout: -1 }, async function (scenario) {
+    const delegate = delegates.reduce((best, current) =>
+      current.matchScore(scenario) > best.matchScore(scenario) ? current : best
+    );
+    this.jest = await delegate.createContext(scenario);
+  });
+
+  const definitions = delegates
+    .flatMap((delegate) => delegate.steps)
+    .filter(isDefinableStep)
+    .map((step) => ({ text: step.value, step }));
+  const [registrar] = delegates;
+  registrar.dedupeStepName(definitions).forEach(({ step }) => registrar.registerStepDefinition(step));
 }
 
 function errorBuilder(msg: string): Error {

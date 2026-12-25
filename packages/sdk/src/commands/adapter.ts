@@ -33,8 +33,8 @@ export async function run<Opt extends Record<string, unknown>, Ret>(
   args.forEach((arg) => {
     argsNames.forEach((key) => {
       const opt = fetchArgV(key as string)(arg);
-      if (opt?.match(/^\.\/|^\.\.\//)) {
-        options[key] = path.join(process.cwd(), opt) as (typeof defaultOption)[keyof typeof defaultOption];
+      if (opt) {
+        options[key] = path.resolve(process.cwd(), opt) as (typeof defaultOption)[keyof typeof defaultOption];
       }
     });
   });

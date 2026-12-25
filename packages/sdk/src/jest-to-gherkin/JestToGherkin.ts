@@ -1,8 +1,13 @@
 import ts from 'typescript';
-import { ExampleStep, Step } from '../types';
+import { ExampleStep, ExampleValue, Step } from '../types';
 import { ISearchExpressionSchema, Transpile } from '../transpiler';
 export type { ICallbackOnFunctionExpression, Transpile } from '../transpiler';
 export * from '../types';
+/** Formats a value the way that the cells of `Examples` are read: as JSON, with the escapes of Gherkin tables. */
+function toTableCell(value: ExampleValue): string {
+  return JSON.stringify(value).replace(/[\\|]/g, '\\$&');
+}
+
 /**
  * TypeScript compiler for transpiling tests in Jest.
  * After it transpile an input, the instance stores the extracted information.
@@ -21,7 +26,7 @@ export class JestToGherkin extends Transpile {
             {
               callback: (nodeExamples, call, ctx) => {
                 const examples = (nodeExamples as ts.ArrayLiteralExpression).elements.map((nodeObj) => {
-                  const ret: Record<string, string | number> = {};
+                  const ret: Record<string, ExampleValue> = {};
                   if (ts.isObjectLiteralExpression(nodeObj)) {
                     nodeObj.properties.forEach((nodeProp) => {
                       if (ts.isPropertyAssignment(nodeProp)) {
@@ -34,8 +39,14 @@ export class JestToGherkin extends Transpile {
                           ret[keyName] = Number(rawLiteral);
                         } else if (ts.isPrefixUnaryExpression(nodeProp.initializer)) {
                           ret[keyName] = -Number(nodeProp.initializer.operand.getFullText());
-                        } else if (ts.isStringLiteral(nodeProp.initializer)) {
-                          ret[keyName] = rawLiteral.substring(1, rawLiteral.length - 1);
+                        } else if (ts.isStringLiteralLike(nodeProp.initializer)) {
+                          ret[keyName] = nodeProp.initializer.text;
+                        } else if (nodeProp.initializer.kind === ts.SyntaxKind.TrueKeyword) {
+                          ret[keyName] = true;
+                        } else if (nodeProp.initializer.kind === ts.SyntaxKind.FalseKeyword) {
+                          ret[keyName] = false;
+                        } else if (nodeProp.initializer.kind === ts.SyntaxKind.NullKeyword) {
+                          ret[keyName] = null;
                         } else {
                           ret[keyName] = rawLiteral;
                         }
@@ -119,17 +130,19 @@ export class JestToGherkin extends Transpile {
    * @returns {string} Gherkin code in string.
    */
   outputCode(): ReturnType<Transpile['outputCode']> {
-    this.output = this.output.sort((a, b) => {
-      const startA = a.pos.start;
-      const startB = b.pos.start;
-      if (startA.line < startB.line) {
-        return -1;
-      } else if (startA.line === startB.line) {
-        return startA.character < startB.character ? -1 : 1;
-      } else {
-        return 1;
-      }
-    });
+    // `test.each()` has its examples before the test, but Gherkin has them after the steps.
+    const getSortPosition = (step: Step): number => {
+      const scenario =
+        step.key === 'Examples' &&
+        this.output.find(
+          (s) => s.key === 'Scenario' && s.value === step.value && s.pos.start.pos > step.pos.start.pos
+        );
+      return scenario ? scenario.pos.end.pos : step.pos.start.pos;
+    };
+    this.output = this.output
+      .map((step) => ({ step, position: getSortPosition(step) }))
+      .sort((a, b) => a.position - b.position)
+      .map(({ step }) => step);
 
     const fileHeadJest: string[] = [];
     this.output.reduce(
@@ -142,10 +155,7 @@ export class JestToGherkin extends Transpile {
             displayValue = step.value;
             break;
           case 'Scenario':
-            displayKey = `\nScenario `;
-            if (step.examples) {
-              displayKey += `Outline: `;
-            }
+            displayKey = step.examples ? `\nScenario Outline: ` : `\nScenario: `;
             displayValue = step.value;
             break;
           case 'Given':
@@ -173,9 +183,11 @@ export class JestToGherkin extends Transpile {
             };
             const table = [
               header.map((title, i) => getColMaxWidth(title, i)),
-              ...examples.map((val) => header.map((colname, i) => getColMaxWidth(val[colname].toString(), i)))
+              ...examples.map((val) =>
+                header.map((colname, i) => getColMaxWidth(toTableCell(val[colname]), i))
+              )
             ]
-              .map((row) => row.map(padding).join('|'))
+              .map((row) => `| ${row.map(padding).join('| ')}|`)
               .join('\n');
             displayKey = `Examples:\n`;
             displayValue = table;
