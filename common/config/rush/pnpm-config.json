@@ -41,7 +41,7 @@
    * Possible values are: `highest`, `time-based`, and `lowest-direct`.
    * The default is `highest`.
    */
-  "resolutionMode": "time-based",
+  "resolutionMode": "highest",
 
   /**
    * This setting determines whether PNPM will automatically install (non-optional)
