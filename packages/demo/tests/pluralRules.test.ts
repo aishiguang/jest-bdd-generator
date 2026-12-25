@@ -90,7 +90,7 @@ describe('Plural rules demo', () => {
     //@Then nothing is downloaded
     expect(download).not.toHaveBeenCalled();
 
-    //@And the page says that the plural rules are being downloaded
+    //@Then the page says that the plural rules are being downloaded
     expect(html).toContain('Downloading the plural rules');
   });
 
@@ -105,7 +105,7 @@ describe('Plural rules demo', () => {
     expect(download).toHaveBeenCalledTimes(1);
     expect(download.mock.calls[0][0]).toBe(URL_PLURALS);
 
-    //@And the table shows the languages of the file
+    //@Then the table shows the languages of the file
     expect(alert()).toBeNull();
     expect(root.textContent).toContain('ja');
   });
@@ -126,10 +126,10 @@ describe('Plural rules demo', () => {
     //@Then the visitor is alerted that the plural rules could not be downloaded
     expect(alert()?.textContent).toContain('The plural rules could not be downloaded');
 
-    //@And the alert gives the reason <reason>
+    //@Then the alert gives the reason <reason>
     expect(alert()?.textContent).toContain(reason);
 
-    //@And the alert links to plurals.json
+    //@Then the alert links to plurals.json
     expect(alert()?.querySelector('a')?.getAttribute('href')).toBe(URL_PLURALS);
   });
 
@@ -148,7 +148,7 @@ describe('Plural rules demo', () => {
     //@Then the alert is gone
     expect(alert()).toBeNull();
 
-    //@And the table shows the languages of the file
+    //@Then the table shows the languages of the file
     expect(root.textContent).toContain('ja');
   });
 });
