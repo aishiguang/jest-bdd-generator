@@ -209,12 +209,12 @@ describe('commands do not crash on unusual input', () => {
     TIMEOUT
   );
 
-  test(
+  test.each([{ content: '' }, { content: 'test("outside", () => {});' }, { content: 'describe(((' }])(
     'tests file without tests',
-    async () => {
-      //@Given a tests file without tests and a written feature file
+    async ({ content }) => {
+      //@Given a tests file with only <content>, and a written feature file
       writeMath();
-      write('tests/math.test.ts', '');
+      write('tests/math.test.ts', content);
 
       //@When calling gen-doc
       const { status, output } = run('gen-doc');
@@ -258,7 +258,7 @@ describe('commands do not crash on unusual input', () => {
     { style: 'a title in a variable', content: `test(name, () => { expect(1).toBe(1); });` },
     { style: 'an arrow function', content: `test('other', () => expect(1).toBe(1));` },
     { style: 'test.todo', content: `test.todo('other');` },
-    { style: 'no test function', content: `if (name === '') {\n    test('other');\n  }\n  test.todo('x');` },
+    { style: 'no test function', content: `test('other');` },
     {
       style: 'examples in a variable',
       content: `test.each(rows)('other', ({ a }) => { expect(a).toBe(1); });`
@@ -273,9 +273,9 @@ describe('commands do not crash on unusual input', () => {
     },
     {
       style: 'shorthand examples',
-      content: `test.each([{ b: 1 }, { name, b: 1 }])('other', ({ b }) => { expect(b).toBe(1); });`
+      content: `test.each([{ a: 1, b: 1 }, { name, b: 1 }])('other', ({ b }) => { expect(b).toBe(1); });`
     },
-    { style: 'empty examples', content: `if (name === '') {\n    test.each([])('other', () => {});\n  }` },
+    { style: 'empty examples', content: `test.each([])('other', () => {});` },
     { style: 'a syntax error', content: `test('other', (` }
   ])(
     'every style of Jest tests',
@@ -299,11 +299,16 @@ describe('commands do not crash on unusual input', () => {
 
       //@Then no command crashes
       expect([doc, comments, generated].map(({ status }) => status)).toEqual([0, 0, 0]);
+      if (style === 'a syntax error') {
+        [doc, comments, generated].forEach(({ output }) =>
+          expect(output).toMatch(/^Warning: tests\/math\.test\.ts:\d+:\d+: /m)
+        );
+      }
       expect(read('out/math.feature')).toContain('Scenario: add');
       expect(read('out/t.ts')).toContain('expect(a + 1).toBe(2);');
 
       //@Then the scenario next to it is still reported as passed
-      if (style === 'a syntax error') {
+      if (['a syntax error', 'no test function'].includes(style)) {
         // Jest can't run the file at all, and the report says so.
         expect(report.output).toContain('1 scenario (1 failed)');
       } else {
