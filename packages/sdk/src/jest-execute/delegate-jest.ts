@@ -5,6 +5,7 @@ import type { AggregatedResult, AssertionResult } from '@jest/test-result';
 import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
 import * as path from 'path';
+import { escapeRegExp, getCodePattern } from '../example-cells';
 import { Step, Result, ExampleStep, ExampleValue } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
@@ -34,15 +35,14 @@ const QUOTED_TEXT = `"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'`;
 const TEXT_TYPE = 'exampleText';
 
 /**
- * The text values in the examples of all the test files. A feature file can have them without quotes, and matching
- * only these values keeps a step from matching the text of other steps.
+ * Patterns of the source code in the examples of all the test files, such as identifiers. They have no quotes in the
+ * feature file, and matching only these keeps a step from matching the text of other steps.
  */
-const exampleTexts = new Set<string>();
+const codePatterns = new Set<string>();
 
 function getTextPattern(): string {
   // The longest one first, because a value can be the start of another one.
-  const texts = [...exampleTexts].sort((a, b) => b.length - a.length).map(escapeRegExp);
-  return [QUOTED_TEXT, ...texts].join('|');
+  return [QUOTED_TEXT, ...[...codePatterns].sort((x, y) => y.length - x.length)].join('|');
 }
 
 /** The parameter types used in the step definitions, and what they match in the text of a step. */
@@ -51,10 +51,6 @@ const PARAM_PATTERNS: Record<string, string> = {
   '{}': '(.*)'
 };
 const PARAM_TYPES = /(\{exampleText\}|\{float\}|\{\})/;
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function escapeExpression(text: string): string {
   return text.replace(EXPRESSION_SYNTAX, '\\$&');
@@ -91,9 +87,16 @@ function parseParam(value: string): ExampleValue {
   }
 }
 
-/** Whether the text of a step has this example value, with or without the quotes of the feature file. */
-function isSameValue(text: string, value: ExampleValue): boolean {
-  return text === value || parseParam(text) === value;
+/** Whether the text of a step has this example value. Only text with quotes is a string. */
+function isSameValue(text: string, value: ExampleValue | undefined, isCode: boolean = false): boolean {
+  if (value === undefined || (isCode && value === 'undefined')) {
+    return text === '' || text === 'undefined';
+  } else if (isCode) {
+    return new RegExp(`^(?:${getCodePattern(String(value))})$`).test(text);
+  } else if (typeof value === 'string' && !new RegExp(`^(?:${QUOTED_TEXT})$`).test(text)) {
+    return false;
+  }
+  return text !== '' && parseParam(text) === value;
 }
 
 /** Escapes a path for the patterns of Jest. Backslashes are left alone: Jest handles the ones of Windows. */
@@ -281,11 +284,17 @@ export class DelegateJest {
     this.steps = steps;
     this.cachedResult = this.main(steps);
     const scenarios = steps.filter((step) => step.key === 'Scenario');
-    scenarios
-      .flatMap(({ examples }) => examples ?? [])
-      .flatMap((row) => Object.values(row))
-      .filter((value): value is string => typeof value === 'string')
-      .forEach((value) => exampleTexts.add(value));
+    scenarios.forEach(({ examples, codeColumns }) =>
+      examples?.forEach((row, i) =>
+        codeColumns?.[i]?.forEach((column) => {
+          codePatterns.add(getCodePattern(String(row[column])));
+          if (row[column] === 'undefined') {
+            // An empty cell.
+            codePatterns.add('');
+          }
+        })
+      )
+    );
 
     steps.filter(isDefinableStep).forEach((step) => {
       const parent = scenarios.find((s) => s.value === step.parent);
@@ -343,9 +352,9 @@ export class DelegateJest {
         return true;
       });
     });
-    const exampleIndex = jestScenario?.examples?.findIndex((v) => {
+    const exampleIndex = jestScenario?.examples?.findIndex((v, row) => {
       for (const k in examplesScenario) {
-        if (!isSameValue(examplesScenario[k], v[k])) {
+        if (!isSameValue(examplesScenario[k], v[k], jestScenario.codeColumns?.[row]?.includes(k))) {
           return false;
         }
       }
@@ -441,7 +450,7 @@ function isDefinableStep(step: Step): boolean {
 }
 
 /**
- * Scenarios can share a step, but have text in one and numbers in another. Both would match the number 5, so these
+ * Scenarios can share a step, but have source code in one and numbers in another. Both can match the same text, so these
  * steps get the parameter type that matches everything.
  */
 function unifyParamTypes(steps: StepWithSanTitle[]): void {

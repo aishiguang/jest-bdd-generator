@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import * as ts from 'typescript';
 import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@cucumber/gherkin';
-import { GherkinDocument, IdGenerator /*, PickleStep */ } from '@cucumber/messages';
+import { GherkinDocument, IdGenerator, TableCell /*, PickleStep */ } from '@cucumber/messages';
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
+import { toExpression } from '../example-cells';
 import { Step } from '../types';
 
 export * from '../types';
@@ -12,13 +13,16 @@ const builder = new AstBuilder(newId);
 const matcher = new GherkinClassicTokenMatcher();
 const parser = new Parser(builder, matcher);
 
-/** Reads a cell of `Examples`: JSON, or plain text as in other Gherkin tools. */
-function parseCell(value: string): unknown {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
+/** The source code of a cell of `Examples`. */
+function getCellExpression({ value, location }: TableCell): string {
+  const expression = toExpression(value);
+  if (expression === undefined) {
+    throw new Error(
+      `(${location.line}:${location.column ?? 1}): the example ${value} is not JavaScript or JSON. ` +
+        'Text needs quotes, such as "hello world".'
+    );
   }
+  return expression;
 }
 
 function isIdentifier(name: string): boolean {
@@ -158,17 +162,15 @@ export class TestGeneratorFromSource {
         let sourceParams: string[] = [];
         const rows = (p.scenario?.examples ?? []).flatMap(({ tableHeader, tableBody }) => {
           const columns = tableHeader?.cells.map((cell) => cell.value) ?? [];
-          return tableBody.map((line) =>
-            line.cells.map((cell, i) => ({ column: columns[i], value: cell.value }))
-          );
+          return tableBody.map((line) => line.cells.map((cell, i) => ({ column: columns[i], cell })));
         });
         if (rows.length > 0) {
           const exp = rows
             .map((row) => {
               const lineExpression = row
-                .map(({ column, value }) => {
+                .map(({ column, cell }) => {
                   const key = isIdentifier(column) ? column : JSON.stringify(column);
-                  return `${key}: ${JSON.stringify(parseCell(value))}`;
+                  return `${key}: ${getCellExpression(cell)}`;
                 })
                 .join(', ');
               return `{${lineExpression}}`;

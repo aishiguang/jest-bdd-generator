@@ -231,9 +231,9 @@ export class Transpile {
    */
   public get steps(): Step[] {
     return this.output.map((s) => {
-      const { key, value, host, parent, pos, examples } = s;
+      const { key, value, host, parent, pos, examples, codeColumns } = s;
       const isPending = s.sourceCode?.statements?.some(isReturnPending) || undefined;
-      return { key, value, host, parent, pos, examples, isPending };
+      return { key, value, host, parent, pos, examples, codeColumns, isPending };
     });
   }
   public get uniqueSteps(): Step[] {
@@ -315,6 +315,7 @@ export class Transpile {
           }
           step.parent = parent.value;
           parent.examples = step.examples;
+          parent.codeColumns = step.codeColumns;
           break;
         }
         default:

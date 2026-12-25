@@ -27,6 +27,10 @@ export type IStep = {
    */
   examples?: Array<Record<string, ExampleValue>>;
   /**
+   * For each row of `examples`, the columns whose value is source code, such as an identifier, and not a string.
+   */
+  codeColumns?: string[][];
+  /**
    * Removed special characters from the title to make it suitable for file names or identifiers.
    */
   sanitizedTitle?: string;

@@ -3,10 +3,28 @@ import { ExampleStep, ExampleValue, Step } from '../types';
 import { getTitle, ISearchExpressionSchema, Transpile } from '../transpiler';
 export type { ICallbackOnFunctionExpression, Transpile } from '../transpiler';
 export * from '../types';
-/** Formats a value the way that the cells of `Examples` are read: as JSON, with the escapes of Gherkin tables. */
-function toTableCell(value: ExampleValue | undefined): string {
+/** The value of a literal, or nothing for other expressions, such as an identifier or an array. */
+function getLiteral(node: ts.Expression): ExampleValue | undefined {
+  if (ts.isStringLiteralLike(node)) {
+    return node.text;
+  } else if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) {
+    return node.kind === ts.SyntaxKind.TrueKeyword;
+  } else if (node.kind === ts.SyntaxKind.NullKeyword) {
+    return null;
+  }
+  const isNegative = ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken;
+  const text = node.getText();
+  const isNumber = ts.isNumericLiteral(node) || (isNegative && ts.isNumericLiteral(node.operand));
+  return isNumber && /^-?\d*\.?\d+(e[+-]?\d+)?$/i.test(text) ? Number(text) : undefined;
+}
+
+/** Formats a value the way that the cells of `Examples` are read: as JSON or source code, with the escapes of Gherkin tables. */
+function toTableCell(value: ExampleValue | undefined, isCode: boolean = false): string {
   // The rows of `test.each()` can have different properties.
-  return (value === undefined ? '' : JSON.stringify(value)).replace(/[\\|]/g, '\\$&');
+  return (value === undefined ? '' : isCode ? String(value) : JSON.stringify(value)).replace(
+    /[\\|]/g,
+    '\\$&'
+  );
 }
 
 /**
@@ -31,31 +49,27 @@ export class JestToGherkin extends Transpile {
                   // The values of a variable or a function are not known here.
                   return;
                 }
+                const codeColumns: string[][] = [];
                 const examples = nodeExamples.elements.map((nodeObj) => {
                   const ret: Record<string, ExampleValue> = {};
+                  const codeOfRow: string[] = [];
+                  codeColumns.push(codeOfRow);
                   if (ts.isObjectLiteralExpression(nodeObj)) {
                     nodeObj.properties.forEach((nodeProp) => {
-                      if (ts.isPropertyAssignment(nodeProp)) {
-                        const rawLiteral = nodeProp.initializer.getText();
-                        let keyName = nodeProp.name.getText();
-                        if (ts.isStringLiteral(nodeProp.name)) {
-                          keyName = keyName.substring(1, keyName.length - 1);
-                        }
-                        if (ts.isNumericLiteral(nodeProp.initializer)) {
-                          ret[keyName] = Number(rawLiteral);
-                        } else if (ts.isPrefixUnaryExpression(nodeProp.initializer)) {
-                          ret[keyName] = -Number(nodeProp.initializer.operand.getFullText());
-                        } else if (ts.isStringLiteralLike(nodeProp.initializer)) {
-                          ret[keyName] = nodeProp.initializer.text;
-                        } else if (nodeProp.initializer.kind === ts.SyntaxKind.TrueKeyword) {
-                          ret[keyName] = true;
-                        } else if (nodeProp.initializer.kind === ts.SyntaxKind.FalseKeyword) {
-                          ret[keyName] = false;
-                        } else if (nodeProp.initializer.kind === ts.SyntaxKind.NullKeyword) {
-                          ret[keyName] = null;
-                        } else {
-                          ret[keyName] = rawLiteral;
-                        }
+                      const isShorthand = ts.isShorthandPropertyAssignment(nodeProp);
+                      if (!isShorthand && !ts.isPropertyAssignment(nodeProp)) {
+                        return;
+                      }
+                      const { name } = nodeProp;
+                      const keyName = ts.isStringLiteral(name) ? name.text : name.getText();
+                      const valueNode = isShorthand ? nodeProp.name : nodeProp.initializer;
+                      const literal = getLiteral(valueNode);
+                      if (literal === undefined) {
+                        // A row of the table is a single line.
+                        ret[keyName] = valueNode.getText().replace(/\s*\n\s*/g, ' ');
+                        codeOfRow.push(keyName);
+                      } else {
+                        ret[keyName] = literal;
                       }
                     });
                   }
@@ -69,6 +83,7 @@ export class JestToGherkin extends Transpile {
                   key: 'Examples',
                   value: getTitle(title),
                   examples,
+                  codeColumns,
                   pos: {
                     start: this.parsePosition(call.pos),
                     end: this.parsePosition(call.end)
@@ -193,8 +208,10 @@ export class JestToGherkin extends Transpile {
             };
             const table = [
               header.map((title, i) => getColMaxWidth(title, i)),
-              ...examples.map((val) =>
-                header.map((colname, i) => getColMaxWidth(toTableCell(val[colname]), i))
+              ...examples.map((val, row) =>
+                header.map((colname, i) =>
+                  getColMaxWidth(toTableCell(val[colname], step.codeColumns?.[row]?.includes(colname)), i)
+                )
               )
             ]
               .map((row) => `| ${row.map(padding).join('| ')}|`)

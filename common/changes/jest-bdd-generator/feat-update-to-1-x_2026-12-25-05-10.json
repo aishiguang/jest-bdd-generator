@@ -57,7 +57,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "gen-test accepts Examples with plain text, empty cells, several tables and any column name",
+      "comment": "gen-test accepts Examples with empty cells, several tables and any column name",
       "type": "patch"
     },
     {
@@ -72,7 +72,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "gen-report matches example text without quotes in feature files",
+      "comment": "The cells of Examples are JavaScript or JSON in all commands: `hello` is an identifier that the tests define, and `\"hello\"` is a string. gen-test names the cells that are neither",
       "type": "minor"
     }
   ],
