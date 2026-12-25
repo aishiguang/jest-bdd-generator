@@ -17,7 +17,9 @@ function fetchArgV(name: string): (str: string) => string | undefined {
 export async function run<Opt extends Record<string, unknown>, Ret>(
   execute: (opt: Opt) => Ret | Promise<Ret>,
   defaultOption?: Opt & { [OUTPUT_PARAM]?: string },
-  pathlikeFromArgV?: Array<keyof (Opt & { [OUTPUT_PARAM]: string })>
+  pathlikeFromArgV?: Array<keyof (Opt & { [OUTPUT_PARAM]: string })>,
+  /** The paths that the command creates when they don't exist. */
+  creatablePaths: Array<keyof Opt> = []
 ): Promise<Ret | Ret[]> {
   const [_execPath, ...args] = process.argv;
   const options = {
@@ -44,6 +46,9 @@ export async function run<Opt extends Record<string, unknown>, Ret>(
       return;
     }
     const optionValue = options[argName];
+    if (creatablePaths.includes(argName) && !fs.existsSync(optionValue as string)) {
+      return;
+    }
     if (typeof optionValue === 'string' && fs.statSync(optionValue).isDirectory()) {
       fs.readdirSync(optionValue).forEach((fileinfo) => {
         const _option = {

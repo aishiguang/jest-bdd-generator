@@ -24,19 +24,29 @@ function getDefaultOptions(): IOptions {
   };
 }
 
+/** The tests file to use: the specified one, or the default file name when a folder is specified. */
+function getTestsPath(generator: TestGenerator, { pathTestsInput, pathGherkinInput }: IOptions): string {
+  const defaultTestsPath = generator.getDefaultTestsPath(pathGherkinInput);
+  if (!pathTestsInput) {
+    return defaultTestsPath;
+  }
+  const isFolder = fs.existsSync(pathTestsInput)
+    ? fs.statSync(pathTestsInput).isDirectory()
+    : path.extname(pathTestsInput) === '';
+  return isFolder ? path.join(pathTestsInput, path.basename(defaultTestsPath)) : pathTestsInput;
+}
+
 async function execute(options: IOptions): Promise<string | void> {
   const generator = new TestGenerator();
-  const testingCode = await generator.generateGherkin(options);
+  const testsPath = getTestsPath(generator, options);
+  const testingCode = await generator.generateGherkin({ ...options, pathTestsInput: testsPath });
 
-  if (testingCode && !options.pathTestsInput && !options.pathOutput) {
-    const defaultTestsPath = generator.getDefaultTestsPath(options.pathGherkinInput);
-    if (!fs.existsSync(defaultTestsPath)) {
-      fs.mkdirSync(path.dirname(defaultTestsPath), { recursive: true });
-      fs.writeFileSync(defaultTestsPath, testingCode);
-      return `Generated ${defaultTestsPath}`;
-    }
+  if (testingCode && !options.pathOutput && !fs.existsSync(testsPath)) {
+    fs.mkdirSync(path.dirname(testsPath), { recursive: true });
+    fs.writeFileSync(testsPath, testingCode);
+    return `Generated ${testsPath}`;
   }
   return testingCode;
 }
 
-void run(execute, getDefaultOptions(), ['pathTestsInput', 'pathGherkinInput']);
+void run(execute, getDefaultOptions(), ['pathTestsInput', 'pathGherkinInput'], ['pathTestsInput']);

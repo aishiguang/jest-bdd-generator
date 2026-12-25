@@ -22,7 +22,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "gen-test finds or creates ./tests/<feature name>.test.ts when pathTestsInput is not specified, and generates plain test() for scenarios without examples",
+      "comment": "gen-test finds or creates ./tests/<feature name>.test.ts when pathTestsInput is not specified, creates the specified tests file when it does not exist, and generates plain test() for scenarios without examples",
       "type": "minor"
     },
     {

@@ -44,8 +44,8 @@ export class TestGenerator extends TestGeneratorFromSource {
 
   /**
    * Generate Jest testing code from a Gherkin file, reusing the steps of a tests file.
-   * @param options.pathTestsInput path to the tests file. If it is not specified, `getDefaultTestsPath` is used,
-   * and if that file does not exist, the tests are generated with a blank template.
+   * @param options.pathTestsInput path to the tests file. If it is not specified, `getDefaultTestsPath` is used.
+   * If the file does not exist, the tests are generated with a blank template.
    * @param options.pathGherkinInput path to the Gherkin file.
    * @returns Jest testing code in TypeScript, or undefined if cannot find the Feature definition.
    */
@@ -55,7 +55,7 @@ export class TestGenerator extends TestGeneratorFromSource {
   }): Promise<string | void> {
     const { pathGherkinInput } = options;
     const pathTestsInput = options.pathTestsInput ?? this.getDefaultTestsPath(pathGherkinInput);
-    const isBlank = !options.pathTestsInput && !fs.existsSync(pathTestsInput);
+    const isBlank = !fs.existsSync(pathTestsInput);
     const steps = isBlank ? this.compileKnownStepsFromSource('') : this.compileKnownSteps(pathTestsInput);
     const gherkinSource = fs.readFileSync(pathGherkinInput).toString();
     const testingCode = this.generateGherkinFromSource(steps, gherkinSource);
