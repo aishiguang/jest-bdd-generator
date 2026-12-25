@@ -71,3 +71,17 @@ Scenario: unified CLI entry with an unknown subcommand
     When running the unified CLI entry with an unknown subcommand
     Then the available subcommands are listed
     And the command should exit with an error code
+
+Scenario: updating to 1.x in a project with an older Jest
+    Given a project that uses Jest <version>
+    When updating jest-bdd-generator to 1.x
+    Then the project can keep its Jest version
+Examples:
+    | version  |
+    | "24.9.0" |
+    | "25.5.4" |
+    | "26.6.3" |
+    | "27.5.1" |
+    | "28.1.3" |
+    | "29.0.0" |
+    | "30.0.0" |
