@@ -15,7 +15,7 @@ function fetchArgV(name: string): (str: string) => string | undefined {
 }
 
 export async function run<Opt extends Record<string, unknown>, Ret>(
-  execute: (opt: Opt) => Ret,
+  execute: (opt: Opt) => Ret | Promise<Ret>,
   defaultOption?: Opt & { [OUTPUT_PARAM]?: string },
   pathlikeFromArgV?: Array<keyof (Opt & { [OUTPUT_PARAM]: string })>
 ): Promise<Ret | Ret[]> {
@@ -73,7 +73,7 @@ export async function run<Opt extends Record<string, unknown>, Ret>(
       if (typeof _option[OUTPUT_PARAM] === 'string' && typeof res === 'string') {
         const outputPath = path.dirname(_option[OUTPUT_PARAM]);
         if (!fs.existsSync(outputPath)) {
-          fs.mkdirSync(outputPath);
+          fs.mkdirSync(outputPath, { recursive: true });
         }
         // `res` here must be [data] or string
         fs.writeFileSync(_option[OUTPUT_PARAM], res);

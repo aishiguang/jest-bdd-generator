@@ -1,0 +1,35 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Require Node.js 20 or later, and update Cucumber to version 12",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Use the Jest of the project instead of a bundled Jest 27, so that newer test environments such as js-dom work. `jest` is now a peer dependency, `ts-jest` is no longer installed, and the peer dependencies of the web UI are optional",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report exits with code 1 when a scenario does not pass, and writes a report with the error when Jest can't run the tests",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report accepts special characters in step comments, and matches numeric examples to their own Jest result",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test finds or creates ./tests/<feature name>.test.ts when pathTestsInput is not specified, and generates plain test() for scenarios without examples",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Add a unified CLI entry with the subcommands report, doc, test and comments",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

@@ -10,7 +10,7 @@ Bridgeing Jest tests to Gherkin feature files
 Additional build and tooling configuration lives under `common/`, managed by Rush.
 
 ## Prerequisites
-- Node.js ">=18.20.3 <19.0.0 || >=20.14.0 <21.0.0",
+- Node.js ">=20.14.0 <21.0.0",
 - Install `Rush` globally if you have not already:
     ```bash
     npm install -g @microsoft/rush

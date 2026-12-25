@@ -41,7 +41,7 @@ export async function runTests(options: {
       };
 
       // filter *.test.ts with featureName
-      runConfiguration.support.requirePaths = runConfiguration.support.requirePaths.filter(
+      runConfiguration.support.requirePaths = runConfiguration.support.requirePaths?.filter(
         (filename) => path.basename(filename).indexOf(featureBookName) !== -1
       );
     }

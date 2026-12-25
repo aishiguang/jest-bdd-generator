@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
+import * as ts from 'typescript';
 import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@cucumber/gherkin';
 import { GherkinDocument, IdGenerator /*, PickleStep */ } from '@cucumber/messages';
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
@@ -71,13 +72,21 @@ export class TestGeneratorFromSource {
   generateJestFromGherkin(steps: Step[], gherkinSource: string): string | undefined {
     const plan = this.compileGherkinFromSource(gherkinSource);
 
-    const statements = plan.feature?.children
+    if (!plan.feature) {
+      return undefined;
+    }
+
+    const statements = plan.feature.children
+      .flatMap((child) => child.rule?.children ?? [child])
+      .filter((child) => child.scenario)
       .map((p) => {
-        let lastKeyword: string;
+        let lastKeyword: string | undefined;
         const sourceSteps = p.scenario?.steps
           .map((pStep) => {
             const criteria = pStep.text;
-            const keyword = pStep.keyword === 'And ' ? lastKeyword : pStep.keyword;
+            const keyword = ['And ', 'But ', '* '].includes(pStep.keyword)
+              ? (lastKeyword ?? 'Given ')
+              : pStep.keyword;
             lastKeyword = keyword;
 
             const source = steps.find((s) => s.value === criteria && s.parent === p.scenario?.name); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
@@ -115,9 +124,9 @@ export class TestGeneratorFromSource {
           })
           .join('\n');
 
-        let fnTitle = 'it';
+        let fnTitle = 'test';
         let sourceParams: string[] = [];
-        if (p.scenario?.examples) {
+        if (p.scenario?.examples.length) {
           const exp = p.scenario.examples
             .map((ex) => {
               const ret: string[] = [];
@@ -151,20 +160,39 @@ export class TestGeneratorFromSource {
             }
           });
         }
-        return `${fnTitle}('${p.scenario?.name}', async ({ ${sourceParams} }) => {\n${sourceSteps}\n});`;
+        const fnParams = sourceParams.length > 0 ? `{ ${sourceParams} }` : '';
+        return `${fnTitle}(${JSON.stringify(p.scenario?.name)}, async (${fnParams}) => {\n${sourceSteps}\n});`;
       })
-      .flat()
       .join('\n');
 
     const feature = steps.find((s) => s.key === 'Feature' && s.value === plan.feature?.name);
-    if (feature?.sourceCode?.statements) {
+    if (feature?.sourceCode?.statements?.length) {
       const contents = feature.sourceCode.statements;
       const head = this.source.substring(0, contents[0].getFullStart());
       const tail = this.source.substring(contents[contents.length - 1].end);
 
       return [head, statements, tail].join('\n');
     } else {
-      return statements;
+      return [
+        this.getImports(),
+        '',
+        `describe(${JSON.stringify(plan.feature.name)}, () => {`,
+        statements,
+        '});'
+      ].join('\n');
     }
+  }
+
+  /**
+   * Import declarations for a Feature that the source code doesn't have yet.
+   * The reused steps may depend on the imports of the source code. If there is none, use the default of Jest.
+   */
+  private getImports(): string {
+    const sourceFile = ts.createSourceFile('imports.ts', this.source ?? '', ts.ScriptTarget.ESNext);
+    const imports = sourceFile.statements.filter(ts.isImportDeclaration);
+    if (imports.length === 0) {
+      return `import { describe, test, expect } from '@jest/globals';`;
+    }
+    return imports.map((node) => node.getText(sourceFile)).join('\n');
   }
 }

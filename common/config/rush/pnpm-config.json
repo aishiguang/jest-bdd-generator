@@ -194,6 +194,9 @@
    * PNPM documentation: https://pnpm.io/package_json#pnpmoverrides
    */
   "globalOverrides": {
+    // Cucumber pins versions with known vulnerabilities. Remove these once it has updated them.
+    "@cucumber/cucumber>glob": "^14.0.6",
+    "@cucumber/cucumber>semver": "^7.8.6"
     // "example1": "^1.0.0",
     // "example2": "npm:@company/example2@^1.0.0"
   },

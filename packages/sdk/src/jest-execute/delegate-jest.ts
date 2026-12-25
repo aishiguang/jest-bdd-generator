@@ -3,7 +3,7 @@
 /* eslint-disable @ttfe/@typescript-eslint/no-unnecessary-condition */
 import type { AggregatedResult, AssertionResult } from '@jest/test-result';
 import * as cucumber from '@cucumber/cucumber';
-import { runCLI } from 'jest';
+import type { runCLI } from 'jest';
 import { Step, Result, ExampleStep } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
@@ -12,7 +12,7 @@ type StepContext = {
     stepIndex: Record<string, number>;
     exampleIndex?: number;
     parent: string;
-    jestMappedResult: AssertionResult;
+    jestMappedResult?: AssertionResult;
   };
 };
 
@@ -23,30 +23,79 @@ type StepWithSanTitle = Step & {
   sanitizedTitle: string;
 };
 
-function escapableWrapper(wrapper: string) {
-  const start = wrapper.charAt(0);
-  const end = wrapper.charAt(1) ?? start;
-  return `${start}(?:[^${end}]|\\\\${end})+[^\\\\]${end}`;
+/** Characters with a meaning in Cucumber Expressions: optional text, alternatives, parameters and escapes. */
+const EXPRESSION_SYNTAX = /[\\/(){}]/g;
+
+/** The parameter types used in the step definitions, and what they match in the text of a step. */
+const PARAM_PATTERNS: Record<string, string> = {
+  '{string}': `("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')`,
+  '{float}': '(-?\\d*\\.?\\d+(?:[eE][+-]?\\d+)?)'
+};
+const PARAM_TYPES = /(\{string\}|\{float\})/;
+
+function escapeExpression(text: string): string {
+  return text.replace(EXPRESSION_SYNTAX, '\\$&');
+}
+
+/** Builds the RegExp that matches the same steps as an expression from `sanitizeTitle`. */
+function expressionToRegExp(expression: string): RegExp {
+  const source = expression
+    .split(PARAM_TYPES)
+    .map(
+      (part) =>
+        PARAM_PATTERNS[part] ?? part.replace(/\\([\\/(){}])/g, '$1').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    )
+    .join('');
+  return new RegExp(`^${source}$`);
+}
+
+/** Reads a value captured by `PARAM_PATTERNS`, in the same form as the examples of the Jest source code. */
+function parseParam(value: string): string | number {
+  return /^["']/.test(value) ? value.slice(1, -1).replace(/\\(["'])/g, '$1') : Number(value);
+}
+
+/**
+ * Loads the Jest of the project under test. Its test environment (i.e. js-dom) and transformers are
+ * installed for that version, and fail with another one.
+ */
+function loadJest(): { runCLI: typeof runCLI } {
+  return require(require.resolve('jest', { paths: [process.cwd(), __dirname] }));
 }
 
 export class DelegateJest {
   filename: string;
   jestMappedResult: Result[] = [];
+  /** Why Jest has no results, when it could not run the test file. */
+  jestError?: string;
   constructor(filename: string) {
     this.filename = filename;
   }
   jesting(projects: string[], target?: string): ReturnType<typeof runCLI> {
     const options = {
-      _: projects
+      _: projects,
+      $0: 'jest',
+      // Otherwise Jest exits the process before the report is written.
+      passWithNoTests: true
     } as Parameters<typeof runCLI>[0];
     if (target) {
       options.testNamePattern = target;
     }
-    return runCLI(options, [process.cwd()]);
+    return loadJest().runCLI(options, [process.cwd()]);
   }
   async main(gherkinMap: Step[] = []): Promise<AssertionResult[]> {
-    const { results } = await this.jesting([this.filename]);
-    return this.transformResult(results, gherkinMap);
+    try {
+      const { results } = await this.jesting([this.filename]);
+      const transformed = this.transformResult(results, gherkinMap);
+      if (transformed.length === 0) {
+        this.jestError =
+          results.testResults.find((result) => result.failureMessage)?.failureMessage ??
+          `Jest has no result for ${this.filename}. Check that the Jest config matches this file.`;
+      }
+      return transformed;
+    } catch (error) {
+      this.jestError = error instanceof Error ? (error.stack ?? error.message) : String(error);
+      return [];
+    }
   }
 
   transformResult(aggregatedResult: AggregatedResult | null, gherkinMap: Step[] = []): AssertionResult[] {
@@ -132,19 +181,19 @@ export class DelegateJest {
     cucumberStepKey: string;
     stepParams?: string[];
   } {
-    const stepParams = title.match(new RegExp(escapableWrapper('<>'), 'g')) as string[] | undefined;
-    let cucumberStepKey = title.replace(/\(/g, '\\(').replace(')', '\\)');
+    const stepParams: string[] = [];
+    let cucumberStepKey = escapeExpression(title);
 
-    stepParams?.forEach((p, i) => {
+    title.match(/<[^<>]+>/g)?.forEach((p) => {
       const valKey = p.replace(/<|>/g, '');
-      stepParams[i] = valKey;
       const examplesValue = params?.[0]?.[valKey];
       if (examplesValue !== undefined) {
         const typeOfValue = typeof examplesValue === 'number' ? '{float}' : '{string}';
-        cucumberStepKey = cucumberStepKey.replace(p, typeOfValue);
+        cucumberStepKey = cucumberStepKey.replace(escapeExpression(p), typeOfValue);
+        stepParams.push(valKey);
       }
     });
-    return { cucumberStepKey, stepParams };
+    return { cucumberStepKey, stepParams: stepParams.length > 0 ? stepParams : undefined };
   }
 
   matchStepName(
@@ -152,10 +201,7 @@ export class DelegateJest {
     pickleSteps: { text: string }[],
     callback: (values: string[], idx: number) => boolean | void
   ): void {
-    const regexText = jestStep.sanitizedTitle
-      .replace(/\{string\}/g, `(${escapableWrapper('"')}|${escapableWrapper("'")})`)
-      .replace(/\{float\}/g, `((\-)?\d+(\.\d+)?)`);
-    const regex = new RegExp(`^${regexText}$`);
+    const regex = expressionToRegExp(jestStep.sanitizedTitle);
     for (let i = 0; i < pickleSteps.length; i++) {
       const pickleStep = pickleSteps[i];
       const matchExp = pickleStep.text.match(regex);
@@ -187,7 +233,8 @@ export class DelegateJest {
     const cachedResult = this.main(steps);
     const matchStepName = this.matchStepName;
 
-    cucumber.Before<StepContext>(async function (scenario) {
+    // The first scenario waits for the whole Jest run, which has its own timeouts.
+    cucumber.Before<StepContext>({ timeout: -1 }, async function (scenario) {
       const jestScenario = steps.find(
         (step) => step.key === 'Scenario' && step.value === scenario.pickle.name
       );
@@ -213,7 +260,7 @@ export class DelegateJest {
             //   examplesScenario[keys[i]] = Number(v);
             // }
             if (keys[i]) {
-              examplesScenario[keys[i]] = JSON.parse(v);
+              examplesScenario[keys[i]] = parseParam(v);
             }
           });
 
@@ -254,7 +301,7 @@ export class DelegateJest {
         const { cucumberStepKey, stepParams } = this.sanitizeTitle(title, parent?.examples);
         step.sanitizedTitle = cucumberStepKey;
         step.stepParams = stepParams;
-        dedupe.push({ text: cucumberStepKey, step });
+        dedupe.push({ text: title, step });
       }
     });
     this.dedupeStepName(dedupe).forEach(({ step }) => {
@@ -265,6 +312,7 @@ export class DelegateJest {
   registerStepDefinition(step: StepWithSanTitle, allSteps: StepWithSanTitle[]): void {
     const traceErrorFromMessage: DelegateJest['traceErrorFromMessage'] =
       this.traceErrorFromMessage.bind(this);
+    const getJestError = (): string | undefined => this.jestError;
     type ICallback = Parameters<typeof fnStepDefinition>[2];
     const keyword = step.key as 'Given' | 'When' | 'Then';
     const fnStepDefinition: typeof cucumber.defineStep<StepContext> = cucumber[keyword];
@@ -283,7 +331,10 @@ export class DelegateJest {
       }
 
       const { jestMappedResult } = this.jest;
-      if (!jestMappedResult) {
+      const jestError = getJestError();
+      if (jestError) {
+        throw errorBuilder(jestError);
+      } else if (!jestMappedResult) {
         return 'pending';
       } else if (jestMappedResult.status === 'failed') {
         if (stepInScenario.host) {
@@ -325,7 +376,7 @@ function errorBuilder(msg: string): Error {
     err.message = matched[1];
     err.stack = matched[2];
   }
-  err.message = err.message.replace(/\[\d+m/g, '');
+  err.message = err.message.replace(/\u001b?\[\d+m/g, '');
   return err;
 }
 
