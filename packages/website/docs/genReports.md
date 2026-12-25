@@ -13,5 +13,6 @@ Generate an HTML report for a failing test, which includes failure details and c
   - The above output will be `a_gherkin_file-report.html` saved in the `./docs/reports` folder.
   - The command exits with code 1 when a scenario fails, is undefined or has no Jest result, or when Jest can't run the tests. Steps that are not implemented yet are pending and don't change the exit code. The report is written either way.
   - The `Examples` of the feature file are matched with the values in the tests, so text needs quotes in both. See [Cells of Examples](./exampleCells.md).
+  - Without `pathTestsInput`, the tests are found by the name of the feature. A folder reports all of its features. See [Organize features and tests](./pathRules.md).
 
 The tests run with the Jest version, config and test environment (such as `jsdom`) of your own project. Jest 24.9 to 30 are supported.

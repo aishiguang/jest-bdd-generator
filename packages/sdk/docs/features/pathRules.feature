@@ -117,6 +117,12 @@ Examples:
     | "docs/features/math"               | "round, floor"       | "docs/reports/math/tests-report.html" |
     | "docs/features/math/round.feature" | "round"              | "docs/reports/math/round-report.html" |
 
+Scenario: many tests files run in one Jest
+    Given 20 features with a tests file each, where one test fails and one file cannot run
+    When calling gen-report with the folder docs/features
+    Then Jest is started only once
+    And 18 scenarios are reported as passed and 2 as failed
+
 Scenario: files that are not used
     Given a tests folder with math/round.test.ts and <other>
     When calling <command> with the tests folder

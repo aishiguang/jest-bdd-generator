@@ -629,13 +629,13 @@ export class Transpile {
 
   /**
    * TypeScript Transpiler for Jest code.
-   * Note: If the `fileName` in `options` does not end with `.test.ts`, it works as an ordinary TypeScript transpiler.
+   * Note: If the `fileName` in `options` does not end with `.test.ts` or `.test.tsx`, it is an ordinary TypeScript transpiler.
    * @param input {string} Jest source code in TypeScript
    * @param options TS transpiler options, i.e { fileName: 'index.test.ts' }
    * @returns {Transpiler} Transpiler class
    */
   transpile(input: string, options: ts.TranspileOptions = {}): ts.TranspileOutput {
-    if (options.fileName?.match(/\.test\.ts$/)) {
+    if (options.fileName?.match(/\.test\.tsx?$/)) {
       this.input = input;
       const raw = ts.transpileModule(this.input, {
         ...options,

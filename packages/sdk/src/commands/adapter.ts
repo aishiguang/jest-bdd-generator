@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as ts from 'typescript';
+import { getDefaultTestsFolder, getRoot, listFiles, TESTS_EXTENSIONS } from '../path-rules';
 
 const OUTPUT_PARAM = 'pathOutput';
 
@@ -10,7 +11,9 @@ export interface IInputPath {
   /** Shown by `--help`. */
   description: string;
   /** The files to use when the path is a folder, i.e. `.test.ts`. */
-  extension: string;
+  extensions: string[];
+  /** The names of the files start from this folder, and the output has the same subfolders. */
+  defaultFolder: string;
   /** Pass a folder to the command as it is, instead of calling the command for each of its files. */
   acceptsFolder?: boolean;
   /** The command creates this path when it does not exist. */
@@ -18,14 +21,15 @@ export interface IInputPath {
 }
 
 export interface ICommand<Opt extends IPathOptions, Ret> {
-  execute: (options: Opt) => Ret | Promise<Ret>;
+  /** @param root the folder that the name of the main input starts from. See `path-rules.ts`. */
+  execute: (options: Opt, root: string) => Ret | Promise<Ret>;
   /** The options to use when they are not specified. */
   getDefaultOptions: (specified: Partial<Opt>) => Partial<Opt>;
   inputs: Record<string, IInputPath>;
   output: {
     description: string;
     /** The file name for an input file, when `pathOutput` is a folder or there are several input files. */
-    getFileName?: (inputName: string) => string;
+    getFileName?: (inputName: string, options: Opt, root: string) => string;
     /** The folder to write to when `pathOutput` is not specified. Without it, the result is printed. */
     defaultFolder?: string;
   };
@@ -40,7 +44,11 @@ function getCommandName(): string {
   return path.basename(process.argv[1], '.js');
 }
 
-function printUsage(command: Pick<ICommand<IPathOptions, unknown>, 'inputs' | 'output' | 'note'>): void {
+function formatExtensions(extensions: string[]): string {
+  return extensions.map((extension) => `*${extension}`).join(' or ');
+}
+
+function printUsage(command: Pick<ICommand<never, unknown>, 'inputs' | 'output' | 'note'>): void {
   const descriptions: Array<[string, string]> = [
     ...Object.keys(command.inputs).map((name): [string, string] => [name, command.inputs[name].description]),
     [OUTPUT_PARAM, command.output.description]
@@ -56,23 +64,15 @@ function printUsage(command: Pick<ICommand<IPathOptions, unknown>, 'inputs' | 'o
   );
 }
 
-/** The files of a folder with the given extension. Subfolders are not searched. */
-export function listFiles(folder: string, extension: string): string[] {
-  return fs
-    .readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => !entry.isDirectory() && !entry.name.startsWith('.') && entry.name.endsWith(extension))
-    .map((entry) => path.join(folder, entry.name));
-}
-
 /** The first tests file of the `./tests` folder, for the commands that need one and have none specified. */
 export function getFirstTestsFile(): string {
-  const folder = path.join(process.cwd(), 'tests');
+  const folder = getDefaultTestsFolder();
   if (!fs.existsSync(folder)) {
     throw new CommandError(`Can't find ${folder}. Specify the tests with pathTestsInput=<path>.`);
   }
-  const [file] = listFiles(folder, '.test.ts');
+  const [file] = listFiles(folder, TESTS_EXTENSIONS);
   if (!file) {
-    throw new CommandError(`There is no *.test.ts file in ${folder}.`);
+    throw new CommandError(`There is no ${formatExtensions(TESTS_EXTENSIONS)} file in ${folder}.`);
   }
   return file;
 }
@@ -119,17 +119,23 @@ function printError(error: unknown, inputFile?: string): void {
   process.exitCode = 1;
 }
 
+interface IExecutable<Opt> {
+  options: Opt;
+  inputFile?: string;
+  root: string;
+}
+
 /** Checks the paths, and replaces a folder by its files for the commands that work on one file. */
 function expandOptions<Opt extends IPathOptions>(
   { inputs, output }: Pick<ICommand<Opt, unknown>, 'inputs' | 'output'>,
   options: Opt,
   isOutputFolder: boolean
-): { options: Opt; inputFile?: string }[] {
-  let mainInput: string | undefined;
-  let folderInput: { name: string; files: string[] } | undefined;
+): IExecutable<Opt>[] {
+  let mainInput: { name: string; file: string } | undefined;
+  let folderInput: { name: string; folder: string; files: string[] } | undefined;
 
   for (const name of Object.keys(inputs)) {
-    const { extension, acceptsFolder, isCreatable } = inputs[name];
+    const { extensions, acceptsFolder, isCreatable } = inputs[name];
     const value = options[name];
     if (typeof value !== 'string') {
       continue;
@@ -141,34 +147,65 @@ function expandOptions<Opt extends IPathOptions>(
       throw new CommandError(`Can't find ${value}. Specify another path with ${name}=<path>.`);
     }
     if (isFolder(value) && !acceptsFolder) {
-      const files = listFiles(value, extension);
+      const files = listFiles(value, extensions);
       if (files.length > 0) {
-        folderInput = { name, files };
+        folderInput = { name, folder: value, files };
       } else if (!isCreatable) {
-        throw new CommandError(`There is no *${extension} file in ${value}.`);
+        throw new CommandError(`There is no ${formatExtensions(extensions)} file in ${value}.`);
       }
     } else {
-      mainInput = value;
+      mainInput = { name, file: value };
     }
   }
 
-  const getOutput = (inputFile?: string): string | undefined => {
+  const getOutput = (inputFile: string, inputOptions: Opt, root: string): string | undefined => {
     const pathOutput = options[OUTPUT_PARAM];
-    if (!pathOutput || !inputFile || !output.getFileName || !(isOutputFolder || folderInput)) {
+    if (!pathOutput || !output.getFileName || !(isOutputFolder || folderInput)) {
       return pathOutput;
     }
     const inputName = path.basename(inputFile).replace(/(\.test)?\.[^.]+$/, '');
-    return path.join(isOutputFolder ? pathOutput : path.dirname(pathOutput), output.getFileName(inputName));
+    return path.join(
+      isOutputFolder ? pathOutput : path.dirname(pathOutput),
+      // Files of different folders can have the same name.
+      path.relative(root, path.dirname(inputFile)),
+      output.getFileName(inputName, inputOptions, root)
+    );
   };
 
-  const { name, files } = folderInput ?? {};
-  if (!name || !files) {
-    return [{ options: { ...options, [OUTPUT_PARAM]: getOutput(mainInput) }, inputFile: mainInput }];
+  const createExecutable = (name: string, inputFile: string, inputPath: string): IExecutable<Opt> => {
+    const root = getRoot(inputPath, inputs[name].defaultFolder);
+    const inputOptions = { ...options, [name]: inputFile };
+    return {
+      options: { ...inputOptions, [OUTPUT_PARAM]: getOutput(inputFile, inputOptions, root) },
+      inputFile,
+      root
+    };
+  };
+
+  if (folderInput) {
+    const { name, folder, files } = folderInput;
+    return files.map((file) => createExecutable(name, file, folder));
   }
-  return files.map((file) => ({
-    options: { ...options, [name]: file, [OUTPUT_PARAM]: getOutput(file) },
-    inputFile: file
-  }));
+  return mainInput
+    ? [createExecutable(mainInput.name, mainInput.file, mainInput.file)]
+    : [{ options, root: process.cwd() }];
+}
+
+/** Leaves out the files that would replace the output of each other, such as math.test.ts and math.test.tsx. */
+function removeConflicts<T extends IExecutable<IPathOptions>>(executables: T[]): T[] {
+  const groups = new Map<string, T[]>();
+  executables.forEach((executable) => {
+    const key = executable.options[OUTPUT_PARAM];
+    if (key && executables.length > 1) {
+      groups.set(key, [...(groups.get(key) ?? []), executable]);
+    }
+  });
+  const conflicts = [...groups].filter(([, group]) => group.length > 1);
+  conflicts.forEach(([pathOutput, group]) => {
+    const names = group.map(({ inputFile = '' }) => path.relative(process.cwd(), inputFile)).join(' and ');
+    printError(new CommandError(`${names} have the same output ${pathOutput}, so it is not written.`));
+  });
+  return executables.filter((executable) => !conflicts.some(([, group]) => group.includes(executable)));
 }
 
 /**
@@ -181,7 +218,7 @@ export async function run<Opt extends IPathOptions, Ret>(command: ICommand<Opt, 
     return [];
   }
 
-  let executables: { options: Opt; inputFile?: string }[];
+  let executables: IExecutable<Opt>[];
   try {
     const args = readArguments([...Object.keys(command.inputs), OUTPUT_PARAM]);
     const paths = Object.fromEntries(
@@ -193,22 +230,24 @@ export async function run<Opt extends IPathOptions, Ret>(command: ICommand<Opt, 
     const isOutputFolder =
       !!pathOutput &&
       (!options[OUTPUT_PARAM] || isFolder(pathOutput) || /[\\/]$/.test(args[OUTPUT_PARAM] ?? ''));
-    executables = expandOptions(command, { ...options, [OUTPUT_PARAM]: pathOutput }, isOutputFolder);
+    executables = removeConflicts(
+      expandOptions(command, { ...options, [OUTPUT_PARAM]: pathOutput }, isOutputFolder)
+    );
   } catch (error) {
     printError(error);
     return [];
   }
 
   const results: Ret[] = [];
-  for (const { options, inputFile } of executables) {
+  for (const { options, inputFile, root } of executables) {
     try {
-      const result = await command.execute(options);
+      const result = await command.execute(options, root);
       const pathOutput = options[OUTPUT_PARAM];
       // The result of `runTests` is a boolean, and it writes the report by itself.
       if (typeof pathOutput === 'string' && typeof result === 'string') {
         fs.mkdirSync(path.dirname(pathOutput), { recursive: true });
         fs.writeFileSync(pathOutput, result);
-      } else {
+      } else if (result !== undefined) {
         console.log(result);
       }
       results.push(result);

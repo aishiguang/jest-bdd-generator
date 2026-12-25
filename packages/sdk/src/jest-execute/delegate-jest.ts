@@ -6,6 +6,7 @@ import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
 import * as path from 'path';
 import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
+import { getNameScore, getRealPath } from './matched-tests';
 import { Step, Result, ExampleStep, ExampleValue } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
@@ -18,6 +19,8 @@ type StepContext = {
     delegate: DelegateJest;
     /** The cell of the feature file that needs quotes to match the tests. */
     cellWithoutQuotes?: string;
+    /** Whether a test file has this scenario. */
+    hasTests?: boolean;
   };
 };
 
@@ -135,70 +138,19 @@ export class DelegateJest {
   constructor(filename: string) {
     this.filename = filename;
   }
-  jesting(projects: string[], target?: string): ReturnType<typeof runCLI> {
-    const options = {
-      _: projects,
-      $0: 'jest',
-      // Otherwise Jest exits the process before the report is written.
-      passWithNoTests: true
-    } as Parameters<typeof runCLI>[0];
-    if (target) {
-      options.testNamePattern = target;
-    }
-    return loadJest().runCLI(options, [process.cwd()]);
-  }
-  async main(gherkinMap: Step[] = []): Promise<AssertionResult[]> {
-    try {
-      const { results } = await this.jesting([toPathPattern(this.filename)]);
-      const transformed = this.transformResult(results, gherkinMap);
-      if (transformed.length === 0) {
-        this.jestError =
-          results.testResults.find((result) => result.failureMessage)?.failureMessage ??
-          `Jest has no result for ${this.filename}. Check that the Jest config matches this file.`;
-      }
-      return transformed;
-    } catch (error) {
-      this.jestError = error instanceof Error ? (error.stack ?? error.message) : String(error);
-      return [];
-    }
-  }
-
-  transformResult(aggregatedResult: AggregatedResult | null, gherkinMap: Step[] = []): AssertionResult[] {
-    if (!aggregatedResult) {
-      return [];
-    }
-    const resultInGherkin: AssertionResult[] = [];
-    aggregatedResult.testResults.forEach((result) =>
-      result.testResults.forEach((assertionResult) => {
-        // const stepType = assertionResult.title.match(/^(When|Then|Given)\s(.+)/);
-        // const relatedSteps: Result[] = [];
-        // gherkinMap.forEach(step => {
-        //   if (step.host === assertionResult.title) {
-        //     relatedSteps.push(step);
-        //   } else if (stepType && step.key == stepType[1] && step.value === stepType[2]) {
-        //     relatedSteps.push(step);
-        //   }
-        // });
-
-        // if (assertionResult.status === 'passed') {
-        //   this.markStepsStatus(relatedSteps, 'passed');
-        // } else if (assertionResult.status === 'skipped') {
-        //   this.markStepsStatus(relatedSteps, 'skipped');
-        // } else if (assertionResult.status === 'failed') {
-        //   // console.log('-----', relatedSteps, assertionResult.title)
-        //   assertionResult.failureMessages.forEach(msg => {
-        //     this.traceErrorFromMessage(msg, relatedSteps);
-        //   });
-        // } else {
-        //   this.markStepsStatus(relatedSteps, null);
-
-        // }
-        // resultInGherkin.push(...relatedSteps);
-
-        resultInGherkin.push(assertionResult);
-      })
+  /** Takes the results of this test file from the Jest run. */
+  readResults(results: AggregatedResult): AssertionResult[] {
+    const filename = getRealPath(this.filename);
+    const testResults = results.testResults.filter(
+      ({ testFilePath }) => getRealPath(testFilePath) === filename
     );
-    return resultInGherkin;
+    const assertions = testResults.flatMap((result) => result.testResults);
+    if (assertions.length === 0) {
+      this.jestError =
+        testResults.find((result) => result.failureMessage)?.failureMessage ??
+        `Jest has no result for ${this.filename}. Check that the Jest config matches this file.`;
+    }
+    return assertions;
   }
 
   markStepsStatus(relatedSteps: Result[], status: Result['status']): void {
@@ -289,10 +241,9 @@ export class DelegateJest {
     );
   }
 
-  /** Collects the steps of one test file and starts its Jest run. `registerDelegates` hands them to Cucumber. */
+  /** Collects the steps of one test file. `registerDelegates` runs it and hands the steps to Cucumber. */
   delegateTo(steps: StepWithSanTitle[]): void {
     this.steps = steps;
-    this.cachedResult = this.main(steps);
     const scenarios = steps.filter((step) => step.key === 'Scenario');
     scenarios.forEach(({ examples, codeColumns }) =>
       examples?.forEach((row, i) => {
@@ -321,26 +272,16 @@ export class DelegateJest {
     pendingDelegates.push(this);
   }
 
-  /**
-   * How well this test file fits a scenario, or 0 when it doesn't have the scenario at all.
-   * Test files can share scenario names, so the file name decides first, then the Feature name.
-   */
-  matchScore({ pickle, gherkinDocument }: cucumber.ITestCaseHookParameter): number {
-    if (!this.steps.some((s) => s.key === 'Scenario' && s.value === pickle.name)) {
-      return 0;
-    }
-    const featureFile = path.basename(pickle.uri, '.feature');
-    const testFile = path.basename(this.filename);
-    let score = 1;
-    if (testFile.replace(/(\.(test|spec))?\.[^.]+$/, '') === featureFile) {
-      score += 4;
-    } else if (testFile.includes(featureFile)) {
-      score += 2;
-    }
-    if (this.steps.some((s) => s.key === 'Feature' && s.value === gherkinDocument.feature?.name)) {
-      score += 1;
-    }
-    return score;
+  /** How well this test file fits a scenario by its name, or 0 when it doesn't have the scenario or can't be used for it. */
+  matchScore({ pickle }: cucumber.ITestCaseHookParameter): number {
+    return this.steps.some((s) => s.key === 'Scenario' && s.value === pickle.name)
+      ? getNameScore(pickle.uri, this.filename)
+      : 0;
+  }
+
+  /** Whether the title of `describe()` is the name of the Feature. It decides between file names that fit equally well. */
+  hasFeature({ gherkinDocument }: cucumber.ITestCaseHookParameter): boolean {
+    return this.steps.some((s) => s.key === 'Feature' && s.value === gherkinDocument.feature?.name);
   }
 
   /** Finds the Jest result of a scenario, by the values of its examples if there are any. */
@@ -419,7 +360,10 @@ export class DelegateJest {
       // console.log('=====call=====', step.key, cucumberStepKey)
 
       this.jest.stepIndex[cucumberStepKey] = (this.jest.stepIndex[cucumberStepKey] ?? -1) + 1;
-      const { delegate, jestMappedResult, cellWithoutQuotes } = this.jest;
+      const { delegate, jestMappedResult, cellWithoutQuotes, hasTests, parent } = this.jest;
+      if (!hasTests) {
+        throw new Error(`The tests of this feature do not have the scenario "${parent}".`);
+      }
       const stepInScenario = delegate.steps.filter((s) => {
         return s.parent === this.jest?.parent && s.sanitizedTitle === cucumberStepKey;
       })[this.jest.stepIndex[cucumberStepKey]] as StepWithSanTitle | undefined;
@@ -504,6 +448,29 @@ function unifyParamTypes(steps: StepWithSanTitle[]): void {
   });
 }
 
+/** Runs all the test files in one Jest, which limits how many of them run at the same time. */
+function runJest(delegates: DelegateJest[]): void {
+  const run = async (): Promise<AggregatedResult> => {
+    const options = {
+      _: delegates.map(({ filename }) => toPathPattern(filename)),
+      $0: 'jest',
+      // Otherwise Jest exits the process before the report is written.
+      passWithNoTests: true
+    } as Parameters<typeof runCLI>[0];
+    return (await loadJest().runCLI(options, [process.cwd()])).results;
+  };
+  const running = run();
+  delegates.forEach((delegate) => {
+    delegate.cachedResult = running.then(
+      (results) => delegate.readResults(results),
+      (error) => {
+        delegate.jestError = error instanceof Error ? (error.stack ?? error.message) : String(error);
+        return [];
+      }
+    );
+  });
+}
+
 /**
  * Registers the steps of all the loaded test files. Cucumber keeps one global list of step definitions,
  * so a step that several test files share must be registered only once.
@@ -514,12 +481,19 @@ export function registerDelegates(): void {
     return;
   }
 
+  runJest(delegates);
+
   // The first scenario waits for the whole Jest run, which has its own timeouts.
   cucumber.Before<StepContext>({ timeout: -1 }, async function (scenario) {
-    const delegate = delegates.reduce((best, current) =>
-      current.matchScore(scenario) > best.matchScore(scenario) ? current : best
-    );
-    this.jest = await delegate.createContext(scenario);
+    const [best] = delegates
+      .map((delegate) => ({ delegate, score: delegate.matchScore(scenario) }))
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          Number(b.delegate.hasFeature(scenario)) - Number(a.delegate.hasFeature(scenario))
+      );
+    this.jest = await best.delegate.createContext(scenario);
+    this.jest.hasTests = best.score > 0;
   });
 
   const definitions = delegates

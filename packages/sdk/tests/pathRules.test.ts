@@ -404,6 +404,31 @@ describe('path rules for features and tests', () => {
     TIMEOUT
   );
 
+  test(
+    'many tests files run in one Jest',
+    async () => {
+      //@Given 20 features with a tests file each, where one test fails and one file cannot run
+      write('start.js', `module.exports = () => require('fs').appendFileSync('starts.txt', 'x');`);
+      write('jest.config.js', read('jest.config.js').replace('{', `{ globalSetup: './start.js',`));
+      for (let i = 1; i <= 20; i++) {
+        writeFeature(`group${i % 4}/f${i}.feature`, { name: `s${i}` });
+        writeTests(`group${i % 4}/f${i}.test.ts`, { name: `s${i}`, passes: i !== 7 });
+      }
+      write('tests/group1/f9.test.ts', `throw new Error('broken file');\n${getTests([{ name: 's9' }])}`);
+
+      //@When calling gen-report with the folder docs/features
+      const { output } = run('gen-report', 'pathFeatureInput=./docs/features');
+
+      //@Then Jest is started only once
+      expect(read('starts.txt')).toBe('x');
+
+      //@Then 18 scenarios are reported as passed and 2 as failed
+      expect(output).toContain('20 scenarios (2 failed, 18 passed)');
+      expect(output).toContain('broken file');
+    },
+    TIMEOUT
+  );
+
   test.each([
     { command: 'gen-report', other: 'math/helpers.ts' },
     { command: 'gen-report', other: 'math/README.md' },

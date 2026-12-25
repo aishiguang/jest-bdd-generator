@@ -1,5 +1,6 @@
 import { compose } from '../jest-to-gherkin';
 import { CommandError, getFirstTestsFile, run, warnAboutSyntaxErrors } from './adapter';
+import { getDefaultTestsFolder, TESTS_EXTENSIONS } from '../path-rules';
 
 type IOptions = Parameters<typeof compose>[0] & { pathOutput?: string };
 
@@ -18,8 +19,9 @@ void run<IOptions, string>({
   getDefaultOptions: ({ pathTestsInput }) => ({ pathTestsInput: pathTestsInput ?? getFirstTestsFile() }),
   inputs: {
     pathTestsInput: {
-      description: 'Tests file, or a folder of them. Default: the first file in ./tests',
-      extension: '.test.ts'
+      description: 'Tests file, or a folder of them and its subfolders. Default: the first file in ./tests',
+      extensions: TESTS_EXTENSIONS,
+      defaultFolder: getDefaultTestsFolder()
     }
   },
   output: {

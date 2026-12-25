@@ -75,15 +75,17 @@ export class TestGeneratorFromSource {
   /**
    * Get steps details from source code. Includes statements, position, accessed variables, defined indentifiers
    * @param source TypeScript source code in Jest
+   * @param fileName name of the tests file. JSX needs the extension `.test.tsx`.
    * @returns Array of Steps extracted from the source code.
    */
-  compileKnownStepsFromSource(source: string): JestToGherkin['output'] {
+  compileKnownStepsFromSource(
+    source: string,
+    fileName: string = 'pathTestInput.test.ts'
+  ): JestToGherkin['output'] {
     this.source = source;
     const _piler = new JestToGherkin();
-    _piler.fileName = 'pathTestInput.test.ts';
-    const o = _piler.transpile(source, {
-      fileName: 'pathTestInput.test.ts'
-    }).outputText;
+    _piler.fileName = fileName;
+    const o = _piler.transpile(source, { fileName }).outputText;
     this.transpiler = _piler;
     return _piler.output;
   }
@@ -107,9 +109,16 @@ export class TestGeneratorFromSource {
    * If there are same step definitions in other scenarios without source code, it will reference them with comments.
    * @param steps array of Steps extracted from source code.
    * @param gherkinSource source Gherkin text.
-   * @returns Jest testing code in TypeScript, or undefined if cannot find the Feature definition.
+   * @param stepsOfOtherFiles steps of other tests files of this Feature. They are reused, but their scenarios are not
+   * generated again.
+   * @returns Jest testing code in TypeScript, or undefined if cannot find the Feature definition. It is empty when the
+   * other files have all the scenarios.
    */
-  generateJestFromGherkin(steps: Step[], gherkinSource: string): string | undefined {
+  generateJestFromGherkin(
+    steps: Step[],
+    gherkinSource: string,
+    stepsOfOtherFiles: Step[] = []
+  ): string | undefined {
     const plan = this.compileGherkinFromSource(gherkinSource);
     this.unknownIdentifiers = [];
 
@@ -117,9 +126,20 @@ export class TestGeneratorFromSource {
       return undefined;
     }
 
-    const statements = plan.feature.children
+    const hasScenario = (from: Step[], name?: string): boolean =>
+      from.some((s) => s.key === 'Scenario' && s.value === name);
+    const knownSteps = [...steps, ...stepsOfOtherFiles];
+    const scenarios = plan.feature.children
       .flatMap((child) => child.rule?.children ?? [child])
-      .filter((child) => child.scenario)
+      .filter((child) => child.scenario);
+    const missingScenarios = scenarios.filter(
+      ({ scenario }) => hasScenario(steps, scenario?.name) || !hasScenario(stepsOfOtherFiles, scenario?.name)
+    );
+    if (scenarios.length > 0 && missingScenarios.length === 0) {
+      return '';
+    }
+
+    const statements = missingScenarios
       .map((p) => {
         let lastKeyword: string | undefined;
         const sourceSteps = p.scenario?.steps
@@ -130,7 +150,7 @@ export class TestGeneratorFromSource {
               : pStep.keyword;
             lastKeyword = keyword;
 
-            const source = steps.find((s) => s.value === criteria && s.parent === p.scenario?.name); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
+            const source = knownSteps.find((s) => s.value === criteria && s.parent === p.scenario?.name); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (source?.sourceCode) {
               return [
                 // `//@${source.key} ${source.value}`,
@@ -140,7 +160,7 @@ export class TestGeneratorFromSource {
               ].join('');
             }
 
-            const sourceInOtherScenario = steps.find((s) => s.value === criteria); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
+            const sourceInOtherScenario = knownSteps.find((s) => s.value === criteria); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (sourceInOtherScenario) {
               const comment = [
                 `*     FOUND: @${keyword}${pStep.text}`,

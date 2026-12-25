@@ -3,6 +3,7 @@ import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@
 import { /* GherkinDocument, */ IdGenerator /* , PickleStep */ } from '@cucumber/messages';
 import * as prettier from 'prettier';
 import { JestToGherkin } from '../jest-to-gherkin';
+import { getTestsPath } from '../path-rules';
 // import { Step } from '../types';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -29,17 +30,17 @@ const _parser = new Parser(builder, matcher);
 export class TestGenerator extends TestGeneratorFromSource {
   compileKnownSteps(pathTestInput: string): JestToGherkin['output'] {
     const source = fs.readFileSync(pathTestInput).toString();
-    return this.compileKnownStepsFromSource(source);
+    return this.compileKnownStepsFromSource(source, path.basename(pathTestInput));
   }
 
   /**
    * The tests file that belongs to a Gherkin file, unless another one is specified.
    * @param pathGherkinInput path to the Gherkin file, i.e. `./docs/features/format.feature`
-   * @returns path to the tests file, i.e. `./tests/format.test.ts` in the current working directory.
+   * @returns path to the tests file, i.e. `./tests/format.test.ts` in the current working directory. It has the same
+   * folders as the Gherkin file has in `./docs/features`.
    */
   getDefaultTestsPath(pathGherkinInput: string): string {
-    const name = path.basename(pathGherkinInput, path.extname(pathGherkinInput));
-    return path.join(process.cwd(), 'tests', `${name}.test.ts`);
+    return getTestsPath(pathGherkinInput);
   }
 
   /**
@@ -47,18 +48,26 @@ export class TestGenerator extends TestGeneratorFromSource {
    * @param options.pathTestsInput path to the tests file. If it is not specified, `getDefaultTestsPath` is used.
    * If the file does not exist, the tests are generated with a blank template.
    * @param options.pathGherkinInput path to the Gherkin file.
-   * @returns Jest testing code in TypeScript, or undefined if cannot find the Feature definition.
+   * @param options.pathOtherTests paths to other tests files of the same Feature. Their steps are reused, and their
+   * scenarios are not generated again.
+   * @returns Jest testing code in TypeScript, or undefined if cannot find the Feature definition. It is empty when the
+   * other tests files have all the scenarios.
    */
   async generateGherkin(options: {
     pathTestsInput?: string;
     pathGherkinInput: string;
+    pathOtherTests?: string[];
   }): Promise<string | void> {
-    const { pathGherkinInput } = options;
+    const { pathGherkinInput, pathOtherTests = [] } = options;
     const pathTestsInput = options.pathTestsInput ?? this.getDefaultTestsPath(pathGherkinInput);
+    // `compileKnownSteps` keeps the last source code, which has to be the one of the tests file to generate.
+    const stepsOfOtherFiles = pathOtherTests.flatMap((file) => this.compileKnownSteps(file));
     const isBlank = !fs.existsSync(pathTestsInput);
     const steps = isBlank ? this.compileKnownStepsFromSource('') : this.compileKnownSteps(pathTestsInput);
     const gherkinSource = fs.readFileSync(pathGherkinInput).toString();
-    const testingCode = this.generateGherkinFromSource(steps, gherkinSource);
-    return testingCode ? prettier.format(testingCode, { parser: 'typescript' }) : undefined;
+    const testingCode = this.generateJestFromGherkin(steps, gherkinSource, stepsOfOtherFiles);
+    return testingCode
+      ? prettier.format(testingCode, { parser: 'typescript', filepath: pathTestsInput })
+      : testingCode;
   }
 }

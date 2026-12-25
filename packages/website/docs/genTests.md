@@ -37,5 +37,7 @@ npx gen-test pathGherkinInput=./docs/features/format.feature
 ```
 If it already exists, its steps are reused. It is not overwritten: the result is printed, or saved to `pathOutput`.
 
+A feature can have several tests files, or a folder of them. Their steps are reused too, and only the scenarios that none of them have are generated. See [Organize features and tests](./pathRules.md).
+
 ## Web UI
 You can try the demo version of our web UI for generating test code [here](/demos/generateTests).

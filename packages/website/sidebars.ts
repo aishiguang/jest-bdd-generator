@@ -22,7 +22,7 @@ const sidebars: { docsSidebar: Array<SidebarItemCategoryConfig | SidebarItemConf
       type: 'category',
       label: 'Key Features',
       collapsible: false,
-      items: ['exampleCells', 'generateTests', 'generateReports', 'testOracle']
+      items: ['pathRules', 'exampleCells', 'generateTests', 'generateReports', 'testOracle']
     },
 
     {
