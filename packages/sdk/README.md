@@ -50,7 +50,7 @@ const ret = transpiler.generateComments();
 ```
 
 ```bash
-npx gen-comments pathTestInput=./tests/format.test.ts  # pathOutput=./generatedTest.ts
+npx gen-comments pathTestsInput=./tests/format.test.ts  # pathOutput=./generatedTest.ts
 # >>>./generatedTest.ts
 ```
 
@@ -64,7 +64,7 @@ const ret = generator.generateGherkinFromSource(steps, gherkinSource)
 ```
 
 ```bash
-npx gen-test pathTestInput=./tests/format.test.ts pathGherkinInput=./docs/features/format.feature # pathOutput=./generatedTest.ts
+npx gen-test pathTestsInput=./tests/format.test.ts pathGherkinInput=./docs/features/format.feature # pathOutput=./generatedTest.ts
 ```
 
 ## 1. Generate Gherkin from DEFINED STEPS
@@ -91,6 +91,6 @@ runTest({
 ```
 
 ```bash
-npx report pathTestsInput=./tests/format.test.ts pathFeatureInput=./docs/features/format.feature
+npx gen-report pathTestsInput=./tests/format.test.ts pathFeatureInput=./docs/features/format.feature
 #>>> pathOutput DEFAULT ./report.html
 ```

@@ -327,7 +327,11 @@ export class DelegateJest {
       stepIndex: {},
       exampleIndex,
       parent: pickle.name,
-      jestMappedResult: arrJestMappedResult[exampleIndex ?? 0],
+      jestMappedResult:
+        exampleIndex === undefined
+          ? // The examples are not known, so a failure of any of them counts.
+            (arrJestMappedResult.find((r) => r.status === 'failed') ?? arrJestMappedResult[0])
+          : arrJestMappedResult[exampleIndex],
       delegate: this
     };
   }

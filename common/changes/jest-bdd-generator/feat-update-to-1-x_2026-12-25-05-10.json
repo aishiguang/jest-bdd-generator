@@ -44,6 +44,26 @@
       "packageName": "jest-bdd-generator",
       "comment": "Accept paths without a leading ./ in all commands",
       "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Commands show a short message instead of crashing when a path is missing, a file is invalid or a folder has other files in it. They accept a folder as pathOutput, warn about unknown options, and list their options with --help",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Support all styles of Jest tests, such as test.todo(), titles and examples in variables, and arrow functions without braces",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test accepts Examples with plain text, empty cells, several tables and any column name",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-doc names the feature file after the specified tests file, and does not replace a feature file when there are no tests",
+      "type": "patch"
     }
   ],
   "packageName": "jest-bdd-generator"

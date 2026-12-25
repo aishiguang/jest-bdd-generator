@@ -12,6 +12,37 @@ const builder = new AstBuilder(newId);
 const matcher = new GherkinClassicTokenMatcher();
 const parser = new Parser(builder, matcher);
 
+/** Reads a cell of `Examples`: JSON, or plain text as in other Gherkin tools. */
+function parseCell(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+function isIdentifier(name: string): boolean {
+  return /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name);
+}
+
+/** A variable name for a column of `Examples`, i.e. `myKey` for "my key". */
+function toVariableName(column: string): string {
+  const name = column
+    .replace(/[^\p{ID_Continue}$]+(.)?/gu, (_match, next?: string) => next?.toUpperCase() ?? '')
+    .replace(/^(?![\p{ID_Start}$_])/u, '_');
+  // Reserved words, such as `class`, can't be variables.
+  const token = ts.createScanner(ts.ScriptTarget.ESNext, true, undefined, name).scan();
+  const isReserved =
+    (token >= ts.SyntaxKind.FirstReservedWord && token <= ts.SyntaxKind.LastFutureReservedWord) ||
+    token === ts.SyntaxKind.AwaitKeyword;
+  return isReserved ? `_${name}` : name;
+}
+
+/** Makes code safe to be placed inside of a block comment. */
+function escapeComment(code: string): string {
+  return code.replace(/\*\//g, '*\\/');
+}
+
 export class TestGeneratorFromSource {
   /**
    * Jest to Gherkin transpiler instance, which compiles TypeScript testing code in Jest.
@@ -101,8 +132,7 @@ export class TestGeneratorFromSource {
 
             const sourceInOtherScenario = steps.find((s) => s.value === criteria); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (sourceInOtherScenario) {
-              return [
-                `/**`,
+              const comment = [
                 `*     FOUND: @${keyword}${pStep.text}`,
                 `*     FROM: (Scenario)${sourceInOtherScenario.parent} - [Step]${sourceInOtherScenario.key} ${sourceInOtherScenario.value}`,
                 `*     referenced: [${sourceInOtherScenario.sourceCode?.imports}]`,
@@ -110,9 +140,9 @@ export class TestGeneratorFromSource {
                 `* (remove this comments block with: /^\\s*?\\/\\*\\*\\n\\*\\s*?FOUND: @.+\\n(\\*.+\\n)+/g )`,
                 `${(sourceInOtherScenario.sourceCode?.statements?.map((a) => a.getFullText()) ?? []).join(
                   ''
-                )}`,
-                `*/`
+                )}`
               ].join('\n');
+              return `/**\n${escapeComment(comment)}\n*/`;
             }
 
             return [
@@ -126,38 +156,31 @@ export class TestGeneratorFromSource {
 
         let fnTitle = 'test';
         let sourceParams: string[] = [];
-        if (p.scenario?.examples.length) {
-          const exp = p.scenario.examples
-            .map((ex) => {
-              const ret: string[] = [];
-              sourceParams = ex.tableHeader?.cells.map((cell) => cell.value) ?? [];
-              ex.tableBody.forEach((line) => {
-                const row: Record<string, string> = {};
-                line.cells.forEach((v, i) => {
-                  row[sourceParams[i]] = JSON.parse(v.value);
-                });
-                const lineExpression = Object.keys(row)
-                  .map((k) => {
-                    const valueExpression = JSON.stringify(row[k]);
-                    if (k.match(/^[a-zA-Z][0-9a-zA-Z]*?$/)) {
-                      return `${k}: ${valueExpression}`;
-                    } else {
-                      return `"${k}": ${valueExpression}`;
-                    }
-                  })
-                  .join(', ');
-                ret.push(`{${lineExpression}}`);
-              });
-              return ret.join(',\n  ');
+        const rows = (p.scenario?.examples ?? []).flatMap(({ tableHeader, tableBody }) => {
+          const columns = tableHeader?.cells.map((cell) => cell.value) ?? [];
+          return tableBody.map((line) =>
+            line.cells.map((cell, i) => ({ column: columns[i], value: cell.value }))
+          );
+        });
+        if (rows.length > 0) {
+          const exp = rows
+            .map((row) => {
+              const lineExpression = row
+                .map(({ column, value }) => {
+                  const key = isIdentifier(column) ? column : JSON.stringify(column);
+                  return `${key}: ${JSON.stringify(parseCell(value))}`;
+                })
+                .join(', ');
+              return `{${lineExpression}}`;
             })
-            .join('');
+            .join(',\n  ');
           fnTitle = `test.each([\n  ${exp}\n])`;
-          sourceParams = sourceParams.map((strVariable) => {
-            if (strVariable.match(/^[a-zA-Z][0-9a-zA-Z]*?$/)) {
-              return strVariable;
-            } else {
-              return `'${strVariable}': ${strVariable.replace(/-(\w)/g, (x) => x[1].toUpperCase())}`;
+          sourceParams = [...new Set(rows.flat().map(({ column }) => column))].map((column) => {
+            const variable = toVariableName(column);
+            if (variable === column) {
+              return column;
             }
+            return `${isIdentifier(column) ? column : JSON.stringify(column)}: ${variable}`;
           });
         }
         const fnParams = sourceParams.length > 0 ? `{ ${sourceParams} }` : '';

@@ -1,16 +1,22 @@
 import { generateComments } from '../jest-to-gherkin';
-import { run } from './adapter'; // console.log(process.argv)
-import * as path from 'path';
-import * as fs from 'fs';
+import { getFirstTestsFile, run, warnAboutSyntaxErrors } from './adapter';
 
-const files = fs.readdirSync(path.join(process.cwd(), './tests'));
-let defaultFileEntry;
-if (files[0]) {
-  defaultFileEntry = files[0].match(/(\w+)\.test\.ts/)?.[1] ?? 'index';
-}
+type IOptions = Parameters<typeof generateComments>[0] & { pathOutput?: string };
 
-const options = {
-  pathTestsInput: path.join(process.cwd(), `./tests/${defaultFileEntry}.test.ts`)
-};
-
-void run(generateComments, options);
+void run<IOptions, string>({
+  execute: (options) => {
+    warnAboutSyntaxErrors(options.pathTestsInput);
+    return generateComments(options);
+  },
+  getDefaultOptions: ({ pathTestsInput }) => ({ pathTestsInput: pathTestsInput ?? getFirstTestsFile() }),
+  inputs: {
+    pathTestsInput: {
+      description: 'Tests file, or a folder of them. Default: the first file in ./tests',
+      extension: '.test.ts'
+    }
+  },
+  output: {
+    description: 'Tests file or folder to write. Default: print the result',
+    getFileName: (name) => `${name}.test.ts`
+  }
+});

@@ -1,11 +1,12 @@
 import ts from 'typescript';
 import { ExampleStep, ExampleValue, Step } from '../types';
-import { ISearchExpressionSchema, Transpile } from '../transpiler';
+import { getTitle, ISearchExpressionSchema, Transpile } from '../transpiler';
 export type { ICallbackOnFunctionExpression, Transpile } from '../transpiler';
 export * from '../types';
 /** Formats a value the way that the cells of `Examples` are read: as JSON, with the escapes of Gherkin tables. */
-function toTableCell(value: ExampleValue): string {
-  return JSON.stringify(value).replace(/[\\|]/g, '\\$&');
+function toTableCell(value: ExampleValue | undefined): string {
+  // The rows of `test.each()` can have different properties.
+  return (value === undefined ? '' : JSON.stringify(value)).replace(/[\\|]/g, '\\$&');
 }
 
 /**
@@ -25,7 +26,12 @@ export class JestToGherkin extends Transpile {
           arguments: [
             {
               callback: (nodeExamples, call, ctx) => {
-                const examples = (nodeExamples as ts.ArrayLiteralExpression).elements.map((nodeObj) => {
+                const title = ts.isCallExpression(call.parent) ? call.parent.arguments[0] : undefined;
+                if (!title || !ts.isArrayLiteralExpression(nodeExamples)) {
+                  // The values of a variable or a function are not known here.
+                  return;
+                }
+                const examples = nodeExamples.elements.map((nodeObj) => {
                   const ret: Record<string, ExampleValue> = {};
                   if (ts.isObjectLiteralExpression(nodeObj)) {
                     nodeObj.properties.forEach((nodeProp) => {
@@ -55,9 +61,13 @@ export class JestToGherkin extends Transpile {
                   }
                   return ret;
                 });
+                if (!examples.some((row) => Object.keys(row).length > 0)) {
+                  // Rows without names, i.e. `test.each([[1, 2]])`, have no header for the table.
+                  return;
+                }
                 this.output.push({
                   key: 'Examples',
-                  value: ((call.parent as ts.CallExpression).arguments[0] as ts.StringLiteral).text,
+                  value: getTitle(title),
                   examples,
                   pos: {
                     start: this.parsePosition(call.pos),
@@ -167,7 +177,7 @@ export class JestToGherkin extends Transpile {
           case 'Examples':
             const MIN_WITH = 8;
             const examples = (step as ExampleStep).examples;
-            const header = Object.keys(examples[0]);
+            const header = [...new Set(examples.flatMap((row) => Object.keys(row)))];
             const widthsCols = new Array(header.length);
             widthsCols.fill(MIN_WITH);
             const getColMaxWidth = (val: string, i: number): string => {

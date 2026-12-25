@@ -1,17 +1,30 @@
 import { compose } from '../jest-to-gherkin';
-import { run } from './adapter'; // console.log(process.argv)
-import * as path from 'path';
-import * as fs from 'fs';
+import { CommandError, getFirstTestsFile, run, warnAboutSyntaxErrors } from './adapter';
 
-const files = fs.readdirSync(path.join(process.cwd(), './tests'));
-let defaultFileEntry;
-if (files[0]) {
-  defaultFileEntry = files[0].match(/(\w+)\.test\.ts/)?.[1] ?? 'index';
+type IOptions = Parameters<typeof compose>[0] & { pathOutput?: string };
+
+function execute(options: IOptions): string {
+  warnAboutSyntaxErrors(options.pathTestsInput);
+  const gherkin = compose(options);
+  if (!/^\s*(Scenario|Given|When|Then)/m.test(gherkin)) {
+    // Otherwise an existing feature file is replaced by one without scenarios.
+    throw new CommandError('There are no tests inside a describe() in this file, so no feature is written.');
+  }
+  return gherkin;
 }
 
-const options = {
-  pathTestsInput: path.join(process.cwd(), `./tests/${defaultFileEntry}.test.ts`),
-  pathOutput: path.join(process.cwd(), `./docs/features/${defaultFileEntry}.feature`)
-};
-
-void run(compose, options, ['pathTestsInput']);
+void run<IOptions, string>({
+  execute,
+  getDefaultOptions: ({ pathTestsInput }) => ({ pathTestsInput: pathTestsInput ?? getFirstTestsFile() }),
+  inputs: {
+    pathTestsInput: {
+      description: 'Tests file, or a folder of them. Default: the first file in ./tests',
+      extension: '.test.ts'
+    }
+  },
+  output: {
+    description: 'Feature file or folder to write. Default: ./docs/features',
+    defaultFolder: './docs/features',
+    getFileName: (name) => `${name}.feature`
+  }
+});

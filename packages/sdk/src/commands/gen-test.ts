@@ -1,27 +1,22 @@
 import { TestGenerator } from '../gherkin-to-test';
 
-import { run } from './adapter'; // console.log(process.argv)
+import { CommandError, listFiles, run, warnAboutSyntaxErrors } from './adapter';
 import * as path from 'path';
 import * as fs from 'fs';
 
 type IOptions = Parameters<TestGenerator['generateGherkin']>[0] & { pathOutput?: string };
 
-function getDefaultOptions(): IOptions {
-  const isSpecified = (name: string): boolean =>
-    process.argv.some((arg) => arg.toLowerCase().startsWith(`${name.toLowerCase()}=`));
-
+function getDefaultOptions({ pathGherkinInput }: Partial<IOptions>): Partial<IOptions> {
+  const defaultFeatures = path.join(process.cwd(), './docs/features');
   const pathTests = path.join(process.cwd(), './tests');
-  const files = fs.existsSync(pathTests) ? fs.readdirSync(pathTests) : [];
-  if (isSpecified('pathGherkinInput') || files.length === 0) {
+  const [firstTestsFile] = fs.existsSync(pathTests) ? listFiles(pathTests, '.test.ts') : [];
+  if (pathGherkinInput || !firstTestsFile) {
     // `pathTestsInput` stays empty: the generator finds the tests file by the name of the Gherkin file.
-    return { pathGherkinInput: path.join(process.cwd(), './docs/features') };
+    return { pathGherkinInput: defaultFeatures };
   }
 
-  const defaultFileEntry = files[0].match(/(\w+)\.test\.ts/)?.[1] ?? 'index';
-  return {
-    pathTestsInput: path.join(pathTests, `${defaultFileEntry}.test.ts`),
-    pathGherkinInput: path.join(process.cwd(), `./docs/features/${defaultFileEntry}.feature`)
-  };
+  const name = path.basename(firstTestsFile, '.test.ts');
+  return { pathTestsInput: firstTestsFile, pathGherkinInput: path.join(defaultFeatures, `${name}.feature`) };
 }
 
 /** The tests file to use: the specified one, or the default file name when a folder is specified. */
@@ -36,12 +31,18 @@ function getTestsPath(generator: TestGenerator, { pathTestsInput, pathGherkinInp
   return isFolder ? path.join(pathTestsInput, path.basename(defaultTestsPath)) : pathTestsInput;
 }
 
-async function execute(options: IOptions): Promise<string | void> {
+async function execute(options: IOptions): Promise<string> {
   const generator = new TestGenerator();
   const testsPath = getTestsPath(generator, options);
+  if (fs.existsSync(testsPath)) {
+    warnAboutSyntaxErrors(testsPath);
+  }
   const testingCode = await generator.generateGherkin({ ...options, pathTestsInput: testsPath });
 
-  if (testingCode && !options.pathOutput && !fs.existsSync(testsPath)) {
+  if (!testingCode) {
+    throw new CommandError('There is no Feature in this file.');
+  }
+  if (!options.pathOutput && !fs.existsSync(testsPath)) {
     fs.mkdirSync(path.dirname(testsPath), { recursive: true });
     fs.writeFileSync(testsPath, testingCode);
     return `Generated ${testsPath}`;
@@ -49,4 +50,23 @@ async function execute(options: IOptions): Promise<string | void> {
   return testingCode;
 }
 
-void run(execute, getDefaultOptions(), ['pathTestsInput', 'pathGherkinInput'], ['pathTestsInput']);
+void run<IOptions, string>({
+  execute,
+  getDefaultOptions,
+  inputs: {
+    pathTestsInput: {
+      description: 'Tests file or folder with the steps to reuse. Default: ./tests/<feature name>.test.ts',
+      extension: '.test.ts',
+      acceptsFolder: true,
+      isCreatable: true
+    },
+    pathGherkinInput: {
+      description: 'Feature file, or a folder of them. Default: the feature of the first file in ./tests',
+      extension: '.feature'
+    }
+  },
+  output: {
+    description: 'Tests file or folder to write. Default: create the tests file, or print when it exists',
+    getFileName: (name) => `${name}.test.ts`
+  }
+});

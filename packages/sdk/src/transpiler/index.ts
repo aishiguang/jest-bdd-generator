@@ -82,7 +82,11 @@ function traverseArguments(
   const contextCallExpression = {} as IArgumentsSearchContext;
   for (let argIndex = 0; argIndex < arrArgsMap.arguments.length; argIndex++) {
     const argMapTo = arrArgsMap.arguments[argIndex];
-    const currentArgument = callExpression.arguments[argIndex];
+    // `undefined` for test.todo('...'), test.each`...` and code with syntax errors.
+    const currentArgument = callExpression.arguments?.[argIndex] as ts.Expression | undefined;
+    if (!currentArgument) {
+      continue;
+    }
     if (argMapTo.callback) {
       argMapTo.callback(currentArgument, callExpression, contextCallExpression);
     }
@@ -133,9 +137,26 @@ function traverseChildren(
           }
         }
       }
+      // The code is only read. Leaving out a node breaks the ones that need it, such as an arrow function.
+      return subNode;
     },
     context
   );
+}
+
+/**
+ * The text of a title. Expressions are kept as parameters: `value of ${a}` is "value of <a>".
+ */
+export function getTitle(node: ts.Expression): string {
+  if (ts.isStringLiteralLike(node)) {
+    return node.text;
+  } else if (ts.isTemplateExpression(node)) {
+    return (
+      node.head.text +
+      node.templateSpans.map((sp) => `<${sp.expression.getText()}>${sp.literal.text}`).join('')
+    );
+  }
+  return `<${node.getText()}>`;
 }
 
 export type ICallbackOnFunctionExpression = (
@@ -503,18 +524,7 @@ export class Transpile {
    */
   callbackOnStringArgumentFactory: (name: IStepKey) => ICallbackOnFunctionExpression = (name) => {
     return (expressionOfArg, callExpression, context) => {
-      let argValue: string;
-      if (ts.isStringLiteral(expressionOfArg) || ts.isNoSubstitutionTemplateLiteral(expressionOfArg)) {
-        argValue = expressionOfArg.text;
-      } else if (ts.isTemplateExpression(expressionOfArg)) {
-        argValue =
-          expressionOfArg.head.text +
-          expressionOfArg.templateSpans
-            .map((sp) => `<${sp.expression.getText()}>${sp.literal.text}`)
-            .join('');
-      } else {
-        return;
-      }
+      const argValue = getTitle(expressionOfArg);
       let k: IStepKey, v: string;
       const matchedValue = argValue.match(/^(When|Then|Given) (.+)$/);
       if (matchedValue) {
@@ -561,8 +571,8 @@ export class Transpile {
     const stepOfCurrentFunction = callContext.stepOfCurrentFunction as Step;
     const param = expressionOfArg as ts.FunctionExpression;
 
-    if (!param.body) {
-      console.error('Argument type is not functionExpression', ts.SyntaxKind[param.kind]);
+    // The function can also be a reference, or an arrow function without a block: `() => expect(1).toBe(1)`.
+    if (!ts.isFunctionLike(param) || !param.body || !ts.isBlock(param.body)) {
       return;
     }
 
