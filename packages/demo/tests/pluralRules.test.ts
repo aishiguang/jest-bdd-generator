@@ -23,6 +23,7 @@ const plurals = {
 const answer = (body: string, status = 200): any => ({
   ok: status < 400,
   status,
+  text: async () => body,
   json: async () => JSON.parse(body)
 });
 const works = async (): Promise<any> => answer(JSON.stringify(plurals));
@@ -54,7 +55,7 @@ describe('Plural rules demo', () => {
   const open = async (wait = 0): Promise<void> => {
     const Demo = load();
     await act(async () => {
-      ReactDOM.render(<Demo />, root);
+      ReactDOM.render(React.createElement(Demo), root);
     });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(wait);
@@ -84,7 +85,7 @@ describe('Plural rules demo', () => {
     //@When the page is rendered without a browser, as the website build does
     const Demo = load();
     (globalThis as any).TextEncoder ??= require('util').TextEncoder;
-    const html = require('react-dom/server').renderToString(<Demo />);
+    const html = require('react-dom/server').renderToString(React.createElement(Demo));
 
     //@Then nothing is downloaded
     expect(download).not.toHaveBeenCalled();
