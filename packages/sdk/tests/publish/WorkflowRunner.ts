@@ -231,16 +231,12 @@ async function checkoutAsync(remote: string, workspace: string, ref: string): Pr
     await git('init', '--quiet');
     await git('remote', 'add', 'origin', remote);
   }
-  await git(
-    'fetch',
-    '--quiet',
-    '--prune',
-    '--prune-tags',
-    '--force',
-    'origin',
-    '+refs/heads/*:refs/remotes/origin/*'
-  );
-  await git('checkout', '--quiet', '--detach');
+  // Like actions/checkout, this leaves out the tags
+  await git('fetch', '--quiet', '--prune', '--no-tags', 'origin', '+refs/heads/*:refs/remotes/origin/*');
+  for (const tag of (await git('tag')).split('\n').filter(Boolean)) {
+    await git('tag', '-d', tag);
+  }
+  await git('checkout', '--quiet', '--force', '--detach', 'refs/remotes/origin/main');
   for (const branch of (await git('for-each-ref', '--format=%(refname:short)', 'refs/heads')).split('\n')) {
     if (branch) {
       await git('branch', '--quiet', '-D', branch);

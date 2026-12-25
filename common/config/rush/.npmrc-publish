@@ -17,6 +17,5 @@
 # environment variable, which can be referenced from .npmrc using ${} expansion.  For example:
 #
 #   //registry.npmjs.org/:_authToken=${NPM_AUTH_TOKEN}
-
-//registry.npmjs.org/:_authToken=${NPM_AUTH_TOKEN}
-
+#
+# This repo needs no token here: .github/workflows/publish.yaml uses npm trusted publishing.
