@@ -314,7 +314,10 @@ describe('values', () => {
     TIMEOUT
   );
 
-  /** A scenario with one parameter, and a test that passes when the value is not "wrong". */
+  /**
+   * A scenario with one parameter, and a test that passes when the value is not "wrong".
+   * The values are source code, and `hello` is defined as "hi".
+   */
   function writeWords(cells: string[], values: string[], step = 'the word <word>') {
     write(
       'docs/features/words.feature',
@@ -325,10 +328,12 @@ describe('values', () => {
     write(
       'tests/words.test.ts',
       `${IMPORTS}
+const hello = 'hi';
+
 describe('words', () => {
-  test.each([${values.map((word) => `{ word: ${JSON.stringify(word)} }`).join(', ')}])('say', ({ word }) => {
+  test.each([${values.map((word) => `{ word: ${word} }`).join(', ')}])('say', ({ word }) => {
     //@Given ${step}
-    expect(typeof word).toBe('string');
+    expect(1).toBe(1);
 
     //@Then it is right
     expect(word).not.toBe('wrong');
@@ -382,7 +387,7 @@ describe('words', () => {
     'example that the tests do not have',
     async () => {
       //@Given a feature file with an example that is not in the test
-      writeWords(['"hello"', '"other"'], ['hello']);
+      writeWords(['"hello"', '"other"'], ["'hello'"]);
 
       //@When calling gen-report
       const { status, output } = genReport('words');
@@ -421,13 +426,12 @@ describe('words', () => {
 
   test.each([
     { cell: 'hello', value: 'hello' },
-    { cell: 'hello big world', value: 'hello big world' },
-    { cell: 'a/b (c) {d} 1.5', value: 'a/b (c) {d} 1.5' },
-    { cell: '007', value: '007' },
-    { cell: '', value: '' },
-    { cell: '"hello"', value: 'hello' }
+    { cell: '"hello"', value: `'hello'` },
+    { cell: `[1, 2].join('/')`, value: `[1, 2].join('/')` },
+    { cell: 'hello.length', value: 'hello.length' },
+    { cell: '', value: 'undefined' }
   ])(
-    'example text without quotes',
+    'cells of the examples are JavaScript or JSON',
     async ({ cell, value }) => {
       //@Given a feature file with <cell> in its examples and a test with <value>
       writeWords([cell], [value]);
@@ -443,17 +447,59 @@ describe('words', () => {
   );
 
   test(
-    'each example without quotes has its own result',
+    'text without quotes is not a string',
     async () => {
-      //@Given examples without quotes, where only the second one fails
-      writeWords(['right', 'wrong'], ['right', 'wrong']);
+      //@Given a feature file with the cell hello and a test with the string "hello"
+      writeWords(['hello'], [`'hello'`]);
+
+      //@When calling gen-report
+      const { status, output } = genReport('words');
+
+      //@Then the scenario is not reported as passed
+      expect(output).not.toMatch(/1 scenario \(1 passed\)/);
+
+      //@Then the command should exit with an error code
+      expect(status).toBe(1);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'identifiers and strings in the same examples',
+    async () => {
+      //@Given examples with an identifier and a string of the same name, where only the string fails
+      writeWords(['hello', '"hello"'], [`'hello'`, 'hello'].reverse());
+      const file = path.join(cwd, 'tests/words.test.ts');
+      const tests = fs.readFileSync(file).toString();
+      fs.writeFileSync(file, tests.replace(`not.toBe('wrong')`, `toBe('hi')`));
 
       //@When calling gen-report
       const { output } = genReport('words');
 
       //@Then one scenario is reported as passed and one as failed
       expect(output).toContain('2 scenarios (1 failed, 1 passed)');
-      expect(output).toContain('Given the word wrong');
+      expect(output).toContain('Given the word "hello"');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'identifier that the tests do not define',
+    async () => {
+      //@Given tests that gen-test created from a cell with an identifier
+      writeWords(['hello'], []);
+      fs.rmSync(path.join(cwd, 'tests'), { recursive: true });
+      expect(run('gen-test', 'pathGherkinInput=./docs/features/words.feature').status).toBe(0);
+
+      //@When calling gen-report
+      const { status, output } = genReport('words');
+
+      //@Then the scenario is reported as failed, because the identifier is not defined
+      expect(output).toContain('1 scenario (1 failed)');
+      expect(output).toContain('hello is not defined');
+
+      //@Then the command should exit with an error code
+      expect(status).toBe(1);
     },
     TIMEOUT
   );
@@ -461,14 +507,44 @@ describe('words', () => {
   test(
     'quotes around the parameter in the step',
     async () => {
-      //@Given a step with "<word>" and examples without quotes
-      writeWords(['hello', 'big world'], ['hello', 'big world'], 'the word "<word>"');
+      //@Given a step with "<word>" and an identifier in the examples
+      writeWords(['hello'], ['hello'], 'the word "<word>"');
 
       //@When calling gen-report
       const { output } = genReport('words');
 
       //@Then the scenario is reported as passed
-      expect(output).toContain('2 scenarios (2 passed)');
+      expect(output).toContain('1 scenario (1 passed)');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'gen-doc writes identifiers without quotes',
+    async () => {
+      //@Given a test with identifiers, other expressions and strings in its examples
+      writeWords([], ['hello', `['a', 'b'].join('|')`, `'hello'`, '-hello.length', '{\n a: 1 }']);
+
+      //@When calling gen-doc and then gen-report with its output
+      const args = ['pathTestsInput=./tests/words.test.ts', 'pathOutput=./docs/features/words.feature'];
+      expect(run('gen-doc', ...args).status).toBe(0);
+      const { status, output } = genReport('words');
+
+      //@Then only the strings have quotes in the feature file
+      const feature = fs.readFileSync(path.join(cwd, 'docs/features/words.feature')).toString();
+      const cells = [...feature.matchAll(/^\| +(.*?) +\|$/gm)].map(([, cell]) => cell);
+      expect(cells).toEqual([
+        'word',
+        'hello',
+        `['a', 'b'].join('\\|')`,
+        '"hello"',
+        '-hello.length',
+        '{ a: 1 }'
+      ]);
+
+      //@Then every scenario of the tests is reported as passed
+      expect(output).toContain('5 scenarios (5 passed)');
+      expect(status).toBe(0);
     },
     TIMEOUT
   );
@@ -476,8 +552,8 @@ describe('words', () => {
   test(
     'same step with text and numbers',
     async () => {
-      //@Given two scenarios with the same step, one with text and one with numbers
-      writeWords(['hello', '5'], ['hello', '5']);
+      //@Given two scenarios with the same step, one with an identifier and one with numbers
+      writeWords(['hello', '"5"'], ['hello', `'5'`]);
       const feature = fs.readFileSync(path.join(cwd, 'docs/features/words.feature')).toString();
       const tests = fs.readFileSync(path.join(cwd, 'tests/words.test.ts')).toString();
       write(

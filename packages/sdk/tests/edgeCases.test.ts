@@ -342,8 +342,10 @@ describe('commands do not crash on unusual input', () => {
   );
 
   test.each([
-    { style: 'plain text cells', table: '| word |\n| hello world |', expected: 'word: "hello world"' },
-    { style: 'empty cells', table: '| word |\n| |', expected: 'word: ""' },
+    { style: 'text cells', table: '| word |\n| "hello world" |', expected: 'word: "hello world"' },
+    { style: 'identifiers', table: '| word |\n| hello |', expected: 'word: hello' },
+    { style: 'expressions', table: '| word |\n| [1, 2].length |', expected: 'word: [1, 2].length' },
+    { style: 'empty cells', table: '| word |\n| |', expected: 'word: undefined' },
     { style: 'names with spaces', table: '| my key |\n| 1 |', expected: '"my key": myKey' },
     { style: 'names like keywords', table: '| class |\n| 1 |', expected: 'class: _class' },
     { style: 'names like numbers', table: '| 1st |\n| 1 |', expected: '"1st": _1st' },
@@ -370,6 +372,38 @@ describe('commands do not crash on unusual input', () => {
       const generated = read('tests/math.test.ts');
       expectValid(generated);
       expect(generated).toContain(expected);
+    },
+    TIMEOUT
+  );
+
+  test.each([
+    { cell: 'hello big world' },
+    { cell: "it's" },
+    { cell: 'a) + (b' },
+    { cell: '007' },
+    { cell: '1 // one' }
+  ])(
+    'cell that is not JavaScript or JSON',
+    async ({ cell }) => {
+      //@Given a feature file with <cell> in its examples
+      write(
+        'docs/features/math.feature',
+        `Feature: math\n\nScenario Outline: add\n  Given a number\n\nExamples:\n| word |\n| ${cell} |\n`
+      );
+
+      //@When calling gen-test
+      const { status, output } = run('gen-test', 'pathGherkinInput=./docs/features/math.feature');
+
+      //@Then a short message has the position and the text of the cell
+      expect(output).toContain('docs/features/math.feature: (8:3)');
+      expect(output).toContain(cell);
+      expect(output.trim().split('\n').length).toBeLessThan(5);
+
+      //@Then no tests file is created
+      expect(fs.existsSync(path.join(cwd, 'tests'))).toBe(false);
+
+      //@Then the command should exit with an error code
+      expect(status).toBe(1);
     },
     TIMEOUT
   );
