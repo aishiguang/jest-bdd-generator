@@ -7,7 +7,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "Use the Jest of the project instead of a bundled Jest 27, so that newer test environments such as js-dom work. `jest` is now a peer dependency, `ts-jest` is no longer installed, and the peer dependencies of the web UI are optional",
+      "comment": "Use the Jest of the project instead of a bundled Jest 27, so that newer test environments such as js-dom work. `jest` (24.9 to 30) is now a peer dependency, and `ts-jest` is no longer installed. If your project does not have its own, run `npm install --save-dev jest ts-jest`, and add `jest-environment-jsdom` if your tests use js-dom. The peer dependencies of the web UI are optional: projects that use the web UI must install `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`",
       "type": "major"
     },
     {
