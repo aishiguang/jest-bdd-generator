@@ -166,6 +166,32 @@ describe('update to 1.x', () => {
     TIMEOUT
   );
 
+  test.each([{ input: './tests/math.test.ts' }, { input: './tests' }])(
+    'generate tests CLI when the specified tests do not exist',
+    async ({ input }) => {
+      //@Given a pathGherkinInput in the CLI
+      write('docs/features/math.feature', MATH_FEATURE);
+
+      //@Given pathTestsInput is <input>, which does not exist
+      const args = ['pathGherkinInput=./docs/features/math.feature', `pathTestsInput=${input}`];
+      expect(fs.existsSync(path.join(cwd, input))).toBe(false);
+
+      //@When calling generate test API
+      const { status, output } = runBin('gen-test', ...args);
+      expect(output).not.toContain('Error');
+      expect(status).toBe(0);
+
+      //@Then a complete tests file is created at ./tests/math.test.ts
+      expect(fs.readdirSync(path.join(cwd, 'tests'))).toEqual(['math.test.ts']);
+
+      //@Then the file has the import and the outermost `describe()`
+      expect(read('tests/math.test.ts')).toMatch(
+        /^import \{[^}]*\btest\b[^}]*\} from "@jest\/globals";\n\ndescribe\("math", \(\) => \{\n {2}test\("add numbers"[\s\S]+\n\}\);\n$/
+      );
+    },
+    TIMEOUT
+  );
+
   test(
     'generate tests CLI when the default tests file exists',
     async () => {
