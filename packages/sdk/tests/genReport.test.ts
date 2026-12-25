@@ -446,17 +446,26 @@ describe('words', () => {
     TIMEOUT
   );
 
-  test(
+  test.each([
+    { cell: 'hello', fix: '"hello"' },
+    { cell: 'hello world', fix: '"hello world"' },
+    { cell: '5', fix: '"5"' },
+    { cell: '', fix: '""' }
+  ])(
     'text without quotes is not a string',
-    async () => {
-      //@Given a feature file with the cell hello and a test with the string "hello"
-      writeWords(['hello'], [`'hello'`]);
+    async ({ cell, fix }) => {
+      //@Given a feature file with <cell> without quotes and a test with the same text as a string
+      writeWords([cell], [JSON.stringify(cell)]);
 
       //@When calling gen-report
       const { status, output } = genReport('words');
 
-      //@Then the scenario is not reported as passed
-      expect(output).not.toMatch(/1 scenario \(1 passed\)/);
+      //@Then the scenario is reported as failed
+      expect(output).toContain('1 scenario (1 failed)');
+
+      //@Then the message says that the cell needs quotes, with <fix>
+      expect(output).toContain(`the tests have the text ${fix}`);
+      expect(output).toContain('JavaScript or JSON');
 
       //@Then the command should exit with an error code
       expect(status).toBe(1);

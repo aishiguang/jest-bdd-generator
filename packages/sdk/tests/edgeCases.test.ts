@@ -376,6 +376,49 @@ describe('commands do not crash on unusual input', () => {
     TIMEOUT
   );
 
+  test(
+    'identifier that the tests do not have',
+    async () => {
+      //@Given a feature file with an identifier in its examples
+      write(
+        'docs/features/math.feature',
+        'Feature: math\n\nScenario Outline: add\n  Given a number\n\nExamples:\n| a | b | c |\n| hello | undefined | Math |\n'
+      );
+
+      //@When calling gen-test without a definition in the tests
+      const { status, output } = run('gen-test', 'pathGherkinInput=./docs/features/math.feature');
+      expect(status).toBe(0);
+
+      //@Then a warning names the identifier and how to write it as text
+      const warnings = output.split('\n').filter((line) => line.startsWith('Warning'));
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('hello');
+      expect(warnings[0]).toContain('"hello"');
+
+      //@When calling gen-test with a definition in the tests
+      write('tests/math.test.ts', getTests(ADD_TEST, `const hello = 1;`));
+      const defined = run('gen-test', 'pathGherkinInput=./docs/features/math.feature');
+
+      //@Then there is no warning
+      expect(defined.output).not.toContain('Warning');
+      expect(defined.output).toContain('a: hello');
+    },
+    TIMEOUT
+  );
+
+  test.each([{ command: 'gen-test' }, { command: 'gen-report' }])(
+    'help explains the cells of the examples',
+    async ({ command }) => {
+      //@Given a user who does not know the rule for the cells
+      //@When calling <command> with --help
+      const { output } = run(command, '--help');
+
+      //@Then the help says that they are JavaScript or JSON
+      expect(output).toContain('JavaScript or JSON');
+    },
+    TIMEOUT
+  );
+
   test.each([
     { cell: 'hello big world' },
     { cell: "it's" },
