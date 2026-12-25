@@ -505,6 +505,37 @@ describe('words', () => {
   );
 
   test(
+    'cells with another format than the generated tests',
+    async () => {
+      //@Given a tests file that defines an identifier, and JSON and expressions without spaces in the examples
+      const cells = [
+        'hello',
+        'hello+1',
+        '{"a":[1,2,],"b c":"it\'s"}',
+        '[ "x",hello ]',
+        `'say "x"'`,
+        '1.50',
+        ''
+      ];
+      writeWords(cells, ['1']);
+
+      //@When calling gen-test and then gen-report with its output
+      const generated = run(
+        'gen-test',
+        'pathGherkinInput=./docs/features/words.feature',
+        'pathOutput=./tests/words.test.ts'
+      );
+      expect(generated.status).toBe(0);
+      const { status, output } = genReport('words');
+
+      //@Then every example is reported as passed
+      expect(output).toContain('7 scenarios (7 passed)');
+      expect(status).toBe(0);
+    },
+    TIMEOUT
+  );
+
+  test(
     'quotes around the parameter in the step',
     async () => {
       //@Given a step with "<word>" and an identifier in the examples
