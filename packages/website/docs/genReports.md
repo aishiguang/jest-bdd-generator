@@ -13,4 +13,4 @@ Generate an HTML report for a failing test, which includes failure details and c
   - The above output will be `a_gherkin_file-report.html` saved in the `./docs/reports` folder.
   - The command exits with code 1 when a scenario does not pass, or when Jest can't run the tests. The report is written either way.
 
-The tests run with the Jest version, config and test environment (such as `jsdom`) of your own project. Jest 27 to 30 are supported.
+The tests run with the Jest version, config and test environment (such as `jsdom`) of your own project. Jest 24.9 to 30 are supported.

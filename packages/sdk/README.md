@@ -25,7 +25,7 @@ Unlike the steps from CucumberJS, in unit testing the functions being tested sho
 
 # Requirements
 - Node.js 20, 22, or 24 and later.
-- Jest 27 to 30, installed in your project together with the transformer it needs, such as `ts-jest`.
+- Jest 24.9 to 30, installed in your project together with the transformer it needs, such as `ts-jest`.
 - For the web UI only: `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`.
 
 # Features:
