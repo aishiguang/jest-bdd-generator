@@ -25,7 +25,6 @@
   "module": "./dist/es/index.js",
   "types": "./dist/types/index.d.ts",
   "scripts": {
-    "docusaurus": "docusaurus",
     "start": "docusaurus start",
     "build": "docusaurus build && tsc --noEmit",
     "swizzle": "docusaurus swizzle",
@@ -41,7 +40,6 @@
     "@docusaurus/preset-classic": "3.5.2",
     "@docusaurus/theme-common": "~3.5.2",
     "@mdx-js/react": "^3.0.0",
-    "docusaurus": "^1.14.7",
     "docusaurus-lunr-search": "^3.3.2",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
