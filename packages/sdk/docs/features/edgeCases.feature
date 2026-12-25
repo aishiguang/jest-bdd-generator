@@ -114,6 +114,22 @@ Examples:
     | "several tables"      | "{ word: 1 }, { word: 2 }"  |
     | "no rows"             | "test(\"add\", async () =>" |
 
+Scenario: identifier that the tests do not have
+    Given a feature file with an identifier in its examples
+    When calling gen-test without a definition in the tests
+    Then a warning names the identifier and how to write it as text
+    When calling gen-test with a definition in the tests
+    Then there is no warning
+
+Scenario: help explains the cells of the examples
+    Given a user who does not know the rule for the cells
+    When calling <command> with --help
+    Then the help says that they are JavaScript or JSON
+Examples:
+    | command      |
+    | "gen-test"   |
+    | "gen-report" |
+
 Scenario: cell that is not JavaScript or JSON
     Given a feature file with <cell> in its examples
     When calling gen-test

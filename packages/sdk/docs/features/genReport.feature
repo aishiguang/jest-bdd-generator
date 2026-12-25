@@ -91,10 +91,17 @@ Examples:
     | ""                 | "undefined"        |
 
 Scenario: text without quotes is not a string
-    Given a feature file with the cell hello and a test with the string "hello"
+    Given a feature file with <cell> without quotes and a test with the same text as a string
     When calling gen-report
-    Then the scenario is not reported as passed
+    Then the scenario is reported as failed
+    And the message says that the cell needs quotes, with <fix>
     And the command should exit with an error code
+Examples:
+    | cell          | fix                 |
+    | "hello"       | "\\"hello\\""       |
+    | "hello world" | "\\"hello world\\"" |
+    | "5"           | "\\"5\\""           |
+    | ""            | "\\"\\""            |
 
 Scenario: identifiers and strings in the same examples
     Given examples with an identifier and a string of the same name, where only the string fails
