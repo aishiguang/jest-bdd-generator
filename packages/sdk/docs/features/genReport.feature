@@ -107,6 +107,11 @@ Scenario: identifier that the tests do not define
     Then the scenario is reported as failed, because the identifier is not defined
     And the command should exit with an error code
 
+Scenario: cells with another format than the generated tests
+    Given a tests file that defines an identifier, and JSON and expressions without spaces in the examples
+    When calling gen-test and then gen-report with its output
+    Then every example is reported as passed
+
 Scenario: quotes around the parameter in the step
     Given a step with "<word>" and an identifier in the examples
     When calling gen-report
