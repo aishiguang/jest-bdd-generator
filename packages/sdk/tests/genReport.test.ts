@@ -352,6 +352,45 @@ describe('words', () => {
       expect(output).toContain('1 scenario (1 pending)');
       expect(output).toContain('2 steps (1 pending, 1 skipped)');
 
+      //@Then the command should exit without an error code
+      expect(status).toBe(0);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'pending and failed tests together',
+    async () => {
+      //@Given a test that is not implemented yet and a test that fails
+      write('docs/features/math.feature', getFeature('math'));
+      expect(run('gen-test', 'pathGherkinInput=./docs/features/math.feature').status).toBe(0);
+      writePair('other', { result: 2 });
+
+      //@When calling gen-report
+      const { status, output } = run('gen-report');
+
+      //@Then one scenario is reported as pending and one as failed
+      expect(output).toContain('2 scenarios (1 failed, 1 pending)');
+
+      //@Then the command should exit with an error code
+      expect(status).toBe(1);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'example that the tests do not have',
+    async () => {
+      //@Given a feature file with an example that is not in the test
+      writeWords(['"hello"', '"other"'], ['hello']);
+
+      //@When calling gen-report
+      const { status, output } = genReport('words');
+
+      //@Then the scenario is reported as failed, because Jest has no result for it
+      expect(output).toContain('2 scenarios (1 failed, 1 passed)');
+      expect(output).toContain('Jest has no result for this scenario');
+
       //@Then the command should exit with an error code
       expect(status).toBe(1);
     },
