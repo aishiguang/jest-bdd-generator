@@ -52,10 +52,15 @@ Scenario: report output is a file
     And the command should exit with an error code
 
 Scenario: tests file without tests
-    Given a tests file without tests and a written feature file
+    Given a tests file with only <content>, and a written feature file
     When calling gen-doc
     Then the feature file is not overwritten
     And the command should exit with an error code
+Examples:
+    | content                         |
+    | ""                              |
+    | "test(\\"outside\\", () => {});" |
+    | "describe((("                   |
 
 Scenario: help and unknown options
     Given a project with a written feature file
