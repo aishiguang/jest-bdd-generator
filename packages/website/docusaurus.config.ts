@@ -21,7 +21,11 @@ export default {
   trailingSlash: true,
 
   onBrokenLinks: 'throw',
-  onBrokenMarkdownLinks: 'throw',
+  markdown: {
+    hooks: {
+      onBrokenMarkdownLinks: 'throw'
+    }
+  },
 
   themeConfig: {
     navbar: {
@@ -56,7 +60,9 @@ export default {
           sidebarPath: './sidebars.ts',
           breadcrumbs: false,
           editUrl: 'https://github.com/tiktok/jest-bdd-generator/tree/main/packages/website/'
-        }
+        },
+        // This site has no blog. Set the options here to add one.
+        blog: false
         /*
         blog: {
           showReadingTime: true,
