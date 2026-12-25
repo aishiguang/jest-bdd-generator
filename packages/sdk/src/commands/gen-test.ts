@@ -1,6 +1,7 @@
 import { TestGenerator } from '../gherkin-to-test';
 
 import { CommandError, listFiles, run, warnAboutSyntaxErrors } from './adapter';
+import { CELL_RULE } from '../example-cells';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -39,6 +40,12 @@ async function execute(options: IOptions): Promise<string> {
   }
   const testingCode = await generator.generateGherkin({ ...options, pathTestsInput: testsPath });
 
+  generator.unknownIdentifiers.forEach((name) =>
+    console.warn(
+      `Warning: the tests do not have the identifier ${name} from the Examples. ` +
+        `Define or import it, or write "${name}" in the feature file if it is text.`
+    )
+  );
   if (!testingCode) {
     throw new CommandError('There is no Feature in this file.');
   }
@@ -68,5 +75,6 @@ void run<IOptions, string>({
   output: {
     description: 'Tests file or folder to write. Default: create the tests file, or print when it exists',
     getFileName: (name) => `${name}.test.ts`
-  }
+  },
+  note: CELL_RULE
 });

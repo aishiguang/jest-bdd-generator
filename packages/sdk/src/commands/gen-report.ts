@@ -1,3 +1,4 @@
+import { CELL_RULE } from '../example-cells';
 import { runTests } from '../index';
 import { CommandError, run } from './adapter';
 import * as path from 'path';
@@ -32,7 +33,8 @@ void run({
       acceptsFolder: true
     }
   },
-  output: { description: 'Folder of the report. Default: ./docs/reports' }
+  output: { description: 'Folder of the report. Default: ./docs/reports' },
+  note: CELL_RULE
 }).then((results) => {
   // The report is written either way. The exit code tells CI whether all the scenarios passed.
   if (results.includes(false)) {

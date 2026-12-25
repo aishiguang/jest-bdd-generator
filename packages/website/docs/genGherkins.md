@@ -17,6 +17,8 @@ To generate a Gherkin document from test cases, use the following command:
 npx gen-doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature
 ```
 
+In the generated `Examples`, text has quotes, and identifiers and other expressions don't. See [Cells of Examples](./exampleCells.md).
+
 ## Web UI
 Try our demo Web UI for generating Gherkin files [here](/demos/fullImplement):
 - Click the button labeled `Generate Gherkin from DEFINED STEPS` to generate a Gherkin file from your defined steps.

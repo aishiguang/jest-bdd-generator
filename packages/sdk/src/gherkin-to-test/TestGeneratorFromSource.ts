@@ -3,7 +3,7 @@ import * as ts from 'typescript';
 import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@cucumber/gherkin';
 import { GherkinDocument, IdGenerator, TableCell /*, PickleStep */ } from '@cucumber/messages';
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
-import { toExpression } from '../example-cells';
+import { CELL_RULE, isUnknownIdentifier, toExpression } from '../example-cells';
 import { Step } from '../types';
 
 export * from '../types';
@@ -18,8 +18,8 @@ function getCellExpression({ value, location }: TableCell): string {
   const expression = toExpression(value);
   if (expression === undefined) {
     throw new Error(
-      `(${location.line}:${location.column ?? 1}): the example ${value} is not JavaScript or JSON. ` +
-        'Text needs quotes, such as "hello world".'
+      `(${location.line}:${location.column ?? 1}): the example ${value} is not valid. Write ${JSON.stringify(value)} if it is text. ` +
+        CELL_RULE
     );
   }
   return expression;
@@ -57,6 +57,11 @@ export class TestGeneratorFromSource {
    * TypeScript testing code in Jest
    */
   source!: string;
+  /**
+   * Identifiers in the `Examples` of the last generated tests that the source code doesn't have. The generated tests
+   * fail until they are defined or imported.
+   */
+  unknownIdentifiers: string[] = [];
   /**
    * Read Gherkin source code and generate GherkinDocument object.
    * @param gherkinDoc string of Gherkin soucecode.
@@ -106,6 +111,7 @@ export class TestGeneratorFromSource {
    */
   generateJestFromGherkin(steps: Step[], gherkinSource: string): string | undefined {
     const plan = this.compileGherkinFromSource(gherkinSource);
+    this.unknownIdentifiers = [];
 
     if (!plan.feature) {
       return undefined;
@@ -165,6 +171,14 @@ export class TestGeneratorFromSource {
           return tableBody.map((line) => line.cells.map((cell, i) => ({ column: columns[i], cell })));
         });
         if (rows.length > 0) {
+          rows.flat().forEach(({ cell }) => {
+            if (
+              isUnknownIdentifier(cell.value, this.source ?? '') &&
+              !this.unknownIdentifiers.includes(cell.value)
+            ) {
+              this.unknownIdentifiers.push(cell.value);
+            }
+          });
           const exp = rows
             .map((row) => {
               const lineExpression = row

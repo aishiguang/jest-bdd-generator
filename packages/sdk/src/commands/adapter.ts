@@ -29,6 +29,8 @@ export interface ICommand<Opt extends IPathOptions, Ret> {
     /** The folder to write to when `pathOutput` is not specified. Without it, the result is printed. */
     defaultFolder?: string;
   };
+  /** Shown at the end of `--help`. */
+  note?: string;
 }
 
 /** An error that the user can solve. It is shown without a stack. */
@@ -38,7 +40,7 @@ function getCommandName(): string {
   return path.basename(process.argv[1], '.js');
 }
 
-function printUsage(command: Pick<ICommand<IPathOptions, unknown>, 'inputs' | 'output'>): void {
+function printUsage(command: Pick<ICommand<IPathOptions, unknown>, 'inputs' | 'output' | 'note'>): void {
   const descriptions: Array<[string, string]> = [
     ...Object.keys(command.inputs).map((name): [string, string] => [name, command.inputs[name].description]),
     [OUTPUT_PARAM, command.output.description]
@@ -48,7 +50,8 @@ function printUsage(command: Pick<ICommand<IPathOptions, unknown>, 'inputs' | 'o
       `Usage: ${getCommandName()} [option=value ...]`,
       '',
       'Options:',
-      ...descriptions.map(([name, description]) => `  ${`${name}=`.padEnd(18)}${description}`)
+      ...descriptions.map(([name, description]) => `  ${`${name}=`.padEnd(18)}${description}`),
+      ...(command.note ? ['', command.note] : [])
     ].join('\n')
   );
 }

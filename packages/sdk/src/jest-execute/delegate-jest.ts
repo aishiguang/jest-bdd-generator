@@ -5,7 +5,7 @@ import type { AggregatedResult, AssertionResult } from '@jest/test-result';
 import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
 import * as path from 'path';
-import { escapeRegExp, getCodePattern } from '../example-cells';
+import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
 import { Step, Result, ExampleStep, ExampleValue } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
@@ -16,6 +16,8 @@ type StepContext = {
     parent: string;
     jestMappedResult?: AssertionResult;
     delegate: DelegateJest;
+    /** The cell of the feature file that needs quotes to match the tests. */
+    cellWithoutQuotes?: string;
   };
 };
 
@@ -40,9 +42,17 @@ const TEXT_TYPE = 'exampleText';
  */
 const codePatterns = new Set<string>();
 
+/**
+ * Patterns of the text values without their quotes. A cell without quotes is not text, so it never has a Jest result.
+ * The step still has to match, for a message that explains the mistake.
+ */
+const mistakePatterns = new Set<string>();
+
 function getTextPattern(): string {
   // The longest one first, because a value can be the start of another one.
-  return [QUOTED_TEXT, ...[...codePatterns].sort((x, y) => y.length - x.length)].join('|');
+  return [QUOTED_TEXT, ...[...codePatterns, ...mistakePatterns].sort((x, y) => y.length - x.length)].join(
+    '|'
+  );
 }
 
 /** The parameter types used in the step definitions, and what they match in the text of a step. */
@@ -285,15 +295,21 @@ export class DelegateJest {
     this.cachedResult = this.main(steps);
     const scenarios = steps.filter((step) => step.key === 'Scenario');
     scenarios.forEach(({ examples, codeColumns }) =>
-      examples?.forEach((row, i) =>
+      examples?.forEach((row, i) => {
+        Object.keys(row).forEach((column) => {
+          const value = row[column];
+          if (typeof value === 'string' && !codeColumns?.[i]?.includes(column)) {
+            mistakePatterns.add(escapeRegExp(value));
+          }
+        });
         codeColumns?.[i]?.forEach((column) => {
           codePatterns.add(getCodePattern(String(row[column])));
           if (row[column] === 'undefined') {
             // An empty cell.
             codePatterns.add('');
           }
-        })
-      )
+        });
+      })
     );
 
     steps.filter(isDefinableStep).forEach((step) => {
@@ -361,6 +377,15 @@ export class DelegateJest {
       return true;
     });
 
+    const cellWithoutQuotes =
+      exampleIndex === -1
+        ? Object.keys(examplesScenario).find((k) =>
+            jestScenario?.examples?.some(
+              (v, row) => v[k] === examplesScenario[k] && !jestScenario.codeColumns?.[row]?.includes(k)
+            )
+          )
+        : undefined;
+
     const result = await this.cachedResult;
     const arrJestMappedResult = result.filter((r) => r.title === pickle.name);
     return {
@@ -372,7 +397,8 @@ export class DelegateJest {
           ? // The examples are not known, so a failure of any of them counts.
             (arrJestMappedResult.find((r) => r.status === 'failed') ?? arrJestMappedResult[0])
           : arrJestMappedResult[exampleIndex],
-      delegate: this
+      delegate: this,
+      cellWithoutQuotes: cellWithoutQuotes === undefined ? undefined : examplesScenario[cellWithoutQuotes]
     };
   }
 
@@ -393,7 +419,7 @@ export class DelegateJest {
       // console.log('=====call=====', step.key, cucumberStepKey)
 
       this.jest.stepIndex[cucumberStepKey] = (this.jest.stepIndex[cucumberStepKey] ?? -1) + 1;
-      const { delegate, jestMappedResult } = this.jest;
+      const { delegate, jestMappedResult, cellWithoutQuotes } = this.jest;
       const stepInScenario = delegate.steps.filter((s) => {
         return s.parent === this.jest?.parent && s.sanitizedTitle === cucumberStepKey;
       })[this.jest.stepIndex[cucumberStepKey]] as StepWithSanTitle | undefined;
@@ -403,6 +429,11 @@ export class DelegateJest {
 
       if (delegate.jestError) {
         throw errorBuilder(delegate.jestError);
+      } else if (cellWithoutQuotes !== undefined) {
+        const cell = cellWithoutQuotes === '' ? 'An empty cell' : `The cell ${cellWithoutQuotes}`;
+        throw new Error(
+          `${cell} of the feature file has no quotes, but the tests have the text ${JSON.stringify(cellWithoutQuotes)}. ${CELL_RULE}`
+        );
       } else if (!jestMappedResult) {
         throw new Error(
           'Jest has no result for this scenario. Check that its title and examples are the same in the tests.'

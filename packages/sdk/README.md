@@ -23,7 +23,41 @@ Unlike the steps from CucumberJS, in unit testing the functions being tested sho
 | Examples | ` .each()` |
 | Steps | code statements and `//@STEP:` comments |
 
-The cells of `Examples` are JavaScript or JSON: `"hello"` is a string, and `hello` is an identifier that your tests define or import. An empty cell is `undefined`.
+### Cells of `Examples` are JavaScript or JSON
+**Text needs quotes.** Unlike in Cucumber, each cell under the header is a JavaScript expression or a JSON value, and becomes a value in `test.each()`:
+
+| Cell | In the tests |
+| --- | --- |
+| `"hello"` | The text `hello` |
+| `hello` | An identifier. Your tests have to define or import it. |
+| `1.5`, `true`, `null` | The number, boolean or null |
+| `"1.5"` | The text `1.5` |
+| `[1, 2]`, `{"a": 1}`, `new Date(0)` | The JavaScript expression |
+| Empty | `undefined` |
+| `hello world` | Not valid. Write `"hello world"`. |
+
+```gherkin
+Scenario Outline: greet
+  Given the name <name>
+  Then the greeting is <greeting>
+
+Examples:
+| name    | greeting      |
+| "Ada"   | "Hello Ada"   |
+| visitor | "Hello guest" |
+```
+```ts
+const visitor = 'guest';
+
+test.each([
+  { name: 'Ada', greeting: 'Hello Ada' },
+  { name: visitor, greeting: 'Hello guest' }
+])('greet', ({ name, greeting }) => {
+  //@Given the name <name>
+  //@Then the greeting is <greeting>
+  expect(`Hello ${name}`).toBe(greeting);
+});
+```
 
 # Requirements
 - Node.js 20, 22, or 24 and later.

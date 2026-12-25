@@ -5,6 +5,21 @@ import * as ts from 'typescript';
  * have to define.
  */
 
+/** The rule in one line, for the help and the messages of the commands. */
+export const CELL_RULE =
+  'The cells of Examples are JavaScript or JSON: "hello" is text, and hello is an identifier that the tests define.';
+
+/**
+ * Whether a cell is an identifier that the tests don't have, which is probably text without its quotes.
+ * @param testsSource source code of the tests, where the identifier can be defined or imported.
+ */
+export function isUnknownIdentifier(cell: string, testsSource: string): boolean {
+  if (!/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(cell) || ['true', 'false', 'null'].includes(cell)) {
+    return false;
+  }
+  return !(cell in globalThis) && !testsSource.match(/[\p{ID_Continue}$]+/gu)?.includes(cell);
+}
+
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

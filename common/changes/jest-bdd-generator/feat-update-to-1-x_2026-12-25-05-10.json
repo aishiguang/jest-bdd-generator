@@ -72,7 +72,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "The cells of Examples are JavaScript or JSON in all commands: `hello` is an identifier that the tests define, and `\"hello\"` is a string. gen-test names the cells that are neither",
+      "comment": "The cells of Examples are JavaScript or JSON in all commands: `hello` is an identifier that the tests define, and `\"hello\"` is a string. The commands explain the rule when a cell breaks it",
       "type": "minor"
     }
   ],

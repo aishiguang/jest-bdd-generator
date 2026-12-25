@@ -1,0 +1,65 @@
+---
+id: exampleCells
+title: Cells of Examples
+---
+
+# Cells of `Examples` are JavaScript or JSON
+
+:::warning Text needs quotes
+Unlike in Cucumber, each cell under the header is a JavaScript expression or a JSON value. `"hello"` is text, and `hello` is an identifier that your tests have to define or import.
+:::
+
+Each row becomes an object in `test.each()`, and each cell becomes one of its values:
+
+| Cell | In the tests |
+| --- | --- |
+| `"hello"` | The text `hello` |
+| `hello` | An identifier. Your tests have to define or import it. |
+| `1.5`, `true`, `null` | The number, boolean or null |
+| `"1.5"` | The text `1.5` |
+| `[1, 2]`, `{"a": 1}`, `new Date(0)` | The JavaScript expression |
+| Empty | `undefined` |
+| `hello world` | Not valid. Write `"hello world"`. |
+
+## Example
+
+```gherkin title="./docs/features/greet.feature"
+Feature: Greetings
+
+Scenario Outline: greet
+  Given the name <name>
+  Then the greeting is <greeting>
+
+Examples:
+| name    | greeting      |
+| "Ada"   | "Hello Ada"   |
+| visitor | "Hello guest" |
+```
+
+```typescript title="./tests/greet.test.ts"
+import { describe, test, expect } from '@jest/globals';
+
+const visitor = 'guest';
+
+describe('Greetings', () => {
+  test.each([
+    { name: 'Ada', greeting: 'Hello Ada' },
+    { name: visitor, greeting: 'Hello guest' }
+  ])('greet', ({ name, greeting }) => {
+    //@Given the name <name>
+    expect(typeof name).toBe('string');
+
+    //@Then the greeting is <greeting>
+    expect(`Hello ${name}`).toBe(greeting);
+  });
+});
+```
+
+## When a cell breaks the rule
+
+- `gen-test` stops at a cell that is not valid, such as `hello world`, and tells you its line. No file is written.
+- `gen-test` warns about an identifier that your tests don't have. The generated tests fail until you define or import it.
+- `gen-report` fails a scenario whose cell has no quotes when the tests have the same text as a string, and tells you what to write.
+- `gen-doc` always writes text with quotes, and identifiers and other expressions without them.
+
+A `|` inside a cell is written as `\|`, and a backslash as `\\`, as in every Gherkin table.

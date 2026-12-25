@@ -9,6 +9,8 @@ Once any of your `test()` cases are set up, all the steps within them can be reu
 ## Updating `Examples`
 Managing large example tables can lead to mistakes. The newly generated file will update the test cases according to the Gherkin's `Examples` content, converting them into `test.each` blocks to handle different inputs.
 
+Each cell is copied as JavaScript or JSON, so **text needs quotes**: `"hello"` is text, and `hello` is an identifier that your tests have to define. See [Cells of Examples](./exampleCells.md).
+
 ## Adding New `Scenarios`
 If a `Scenario` is missing its implementation, the API will search for each step within the scenario, sequence the related statements, and generate the necessary test code.
 
