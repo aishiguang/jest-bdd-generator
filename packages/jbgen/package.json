@@ -1,0 +1,41 @@
+{
+  "name": "jbgen",
+  "version": "0.1.0",
+  "description": "Short name of jest-bdd-generator: npx jbgen report|test|doc|comments",
+  "keywords": [
+    "Jest",
+    "BDD",
+    "Cucumber",
+    "Gherkin",
+    "Code Generator",
+    "jest-bdd-generator"
+  ],
+  "license": "MIT",
+  "author": "aishiguang",
+  "homepage": "https://github.com/tiktok/jest-bdd-generator#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aishiguang/jest-bdd-generator.git",
+    "directory": "packages/jbgen"
+  },
+  "bin": {
+    "jbgen": "bin/jbgen.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "scripts": {
+    "test": "jest"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "jest-bdd-generator": "^0.3.1"
+  },
+  "devDependencies": {
+    "jest": "^27.5.1",
+    "ts-jest": "^27.1.5",
+    "typescript": "^4.9.5"
+  }
+}
