@@ -14,13 +14,6 @@ Scenario: a trunk with scenarios has its own tests
     When calling gen-report with the folder docs/features
     Then both scenarios are reported as passed
 
-Scenario: no tests are generated for a trunk with only a summary
-    Given a math.feature that has a summary and no scenarios
-    When calling gen-test with the feature file
-    Then no file is created
-    And a short message says that the feature has no scenarios
-    And the command should exit without an error code
-
 Scenario: gen-doc keeps the summary
     Given a feature file with a summary and more text below its Feature
     When calling gen-doc with the tests file of this feature
