@@ -181,14 +181,15 @@ describe('gen-doc writes the assertions as steps', () => {
     TIMEOUT
   );
 
-  test(
-    'assertion of a promise that fails',
-    async () => {
-      //@Given an async test where the second of two awaited assertions fails
-      write(
-        TESTS,
-        getAsyncTests('await expect(load()).resolves.toBe(1);\n    await expect(load()).resolves.toBe(2);')
-      );
+  test.each([
+    { assertions: 'await expect(load()).resolves.toBe(1); await expect(load()).resolves.toBe(2);' },
+    { assertions: 'expect(cart.id).toBe(1); expect(cart.id).toBe(2);' }
+  ])(
+    'only one of the assertions fails',
+    async ({ assertions }) => {
+      //@Given an async test where the second assertion fails, with <assertions>
+      const [first, second] = assertions.split(/(?<=;) /);
+      write(TESTS, getAsyncTests(`${first}\n    ${second}`));
 
       //@When calling gen-doc and then gen-report with its output
       genDoc();
@@ -196,7 +197,7 @@ describe('gen-doc writes the assertions as steps', () => {
 
       //@Then only the second assertion is reported as failed
       expect(output).toContain('2 steps (1 failed, 1 passed)');
-      expect(output).toContain('✖ And await expect(load()).resolves.toBe(2);');
+      expect(output).toContain(`✖ And ${second}`);
 
       //@And the command should exit with an error code
       expect(status).toBe(1);
