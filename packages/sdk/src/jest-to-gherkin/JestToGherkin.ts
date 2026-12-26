@@ -1,5 +1,6 @@
 import ts from 'typescript';
 import { ExampleStep, ExampleValue, Step } from '../types';
+import { toSingleLine } from '../single-line';
 import { getTitle, ISearchExpressionSchema, Transpile } from '../transpiler';
 export type { ICallbackOnFunctionExpression, Transpile } from '../transpiler';
 export * from '../types';
@@ -65,8 +66,7 @@ export class JestToGherkin extends Transpile {
                       const valueNode = isShorthand ? nodeProp.name : nodeProp.initializer;
                       const literal = getLiteral(valueNode);
                       if (literal === undefined) {
-                        // A row of the table is a single line.
-                        ret[keyName] = valueNode.getText().replace(/\s*\n\s*/g, ' ');
+                        ret[keyName] = toSingleLine(valueNode);
                         codeOfRow.push(keyName);
                       } else {
                         ret[keyName] = literal;
@@ -103,21 +103,17 @@ export class JestToGherkin extends Transpile {
           searchCallSchema: [
             {
               keyword: 'expect',
-              arguments: [
-                {
-                  callback: (node, call, ctx) => {
-                    this.output.push({
-                      key: 'Then',
-                      value: call.parent.getText(),
-                      pos: {
-                        start: this.parsePosition(call.pos),
-                        end: this.parsePosition(call.end)
-                      }
-                    });
-                    return node;
+              arguments: [],
+              onCall: (call) => {
+                this.output.push({
+                  key: 'Then',
+                  value: toSingleLine(call.parent),
+                  pos: {
+                    start: this.parsePosition(call.pos),
+                    end: this.parsePosition(call.end)
                   }
-                }
-              ]
+                });
+              }
             }
           ]
         }

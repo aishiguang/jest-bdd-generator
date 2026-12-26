@@ -88,6 +88,9 @@ npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing
 - Jest 24.9 to 30, installed in your project together with the transformer it needs, such as `ts-jest`. Versions before 1.0 included Jest 27 and `ts-jest`. If your project relied on them, run `npm install --save-dev jest ts-jest`, and add `jest-environment-jsdom` if your tests use js-dom.
 - For the web UI only: `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`.
 
+# Updating from 0.3
+- In a step comment, a slash is written as it is: `//@Then the result is N / 3`. Versions before 1.0 needed a backslash before it. Remove that backslash when you update, because `\/` is now read as the text `\/`, and the step no longer matches the feature file.
+
 # Commands
 | Command | What it does |
 | --- | --- |

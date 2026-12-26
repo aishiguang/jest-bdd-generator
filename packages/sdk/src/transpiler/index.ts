@@ -90,6 +90,7 @@ function traverseArguments(
   context: ts.TransformationContext
 ): void {
   const contextCallExpression = {} as IArgumentsSearchContext;
+  arrArgsMap.onCall?.(callExpression);
   for (let argIndex = 0; argIndex < arrArgsMap.arguments.length; argIndex++) {
     const argMapTo = arrArgsMap.arguments[argIndex];
     // `undefined` for test.todo('...'), test.each`...` and code with syntax errors.
@@ -196,6 +197,8 @@ export type IArgumentsSearchContext = {
 };
 export type ISearchExpressionSchema = {
   keyword: string;
+  /** Called once for each call, also when it has no arguments. */
+  onCall?: (callExpression: ts.CallExpression) => void;
   arguments: { callback?: ICallbackOnFunctionExpression; searchCallSchema?: ISearchCallSchema }[];
   chain?: ISearchCallSchema;
 };

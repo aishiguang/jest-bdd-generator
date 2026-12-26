@@ -1,0 +1,15 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Step comments are plain text. Remove the backslash before a slash, which earlier versions needed: write `//@Then the result is N / 3` instead of `N \\/ 3`",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-doc writes assertions and examples of several lines in one line, so that the feature file is valid. It does not replace a feature file with one that Gherkin can't read",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}
