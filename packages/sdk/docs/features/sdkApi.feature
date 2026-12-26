@@ -55,6 +55,23 @@ Scenario: runTests finds the tests by the path rules
     When calling runTests without options
     Then all the scenarios pass and the report is in ./docs/reports
 
+Scenario: call runTests again after the code changes
+    Given a script that calls runTests, makes a test fail, and calls runTests again
+    When running the script
+    Then the first call resolves to true, and the second one to false
+    And no step is undefined
+
+Scenario: call runTests for one feature after the other
+    Given two features with their own tests
+    When one process calls runTests for each of them
+    Then both calls resolve to true, and have only the scenarios of their feature
+
+Scenario: call runTests before the last call has ended
+    Given two features, where only the tests of the first one fail
+    When one process calls runTests for both at the same time
+    Then the first call resolves to false, and the second one to true
+    And no step is undefined
+
 Scenario Outline: the SDK and the command have the same result
     Given two copies of a project with a tree of features and tests
     When calling <method> in one copy and <command> in the other one, with <options>
