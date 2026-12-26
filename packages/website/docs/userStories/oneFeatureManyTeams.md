@@ -7,29 +7,29 @@ title: One feature file, many teams
 
 *The teams around TikTok's i18n SDK tested four languages of code with the same feature files.*
 
-## Who they are
+## Who they were
 
-- **The operation team** writes the test cases, as tables of examples.
-- **The JavaScript developer** builds the i18n SDK, and tests it with Jest.
-- **The Python, Java and Objective-C teams** follow the same test cases, and update their own tests.
+- **The operation team** wrote the test cases, as tables of examples.
+- **The JavaScript developer** built the i18n SDK, and tested it with Jest.
+- **The Python, Java and Objective-C teams** followed the same test cases, and updated their own tests.
 
-They all need the same list of cases. When the operation team has new ones, everybody has to get them.
+They all needed the same list of cases. When the operation team had new ones, everybody had to get them.
 
-## What they do
+## What they did
 
-1. **The operation team fills in a table.** They open a [Test Oracle](../testOracle.md) page that the JavaScript developer hosts for them, enter their inputs, and get the results of the SDK for all of them in one batch.
-2. **They check each other's tables.** The results come from the SDK, so they may be wrong. Whoever made a table sends the link of the page to a colleague, who opens the same table and checks it.
-3. **They send the feature file.** The checked table goes into a feature file, and the file goes to the developers as the new checkpoints.
-4. **The JavaScript developer updates the Jest tests.** The feature file has been reviewed before it arrives, so the developer updates the tests from it with the API of `jest-bdd-generator`.
-5. **The other teams update theirs.** They take the same feature file, and each team has its own way to bring it into its tests.
+1. **The operation team filled in a table.** They opened a [Test Oracle](../testOracle.md) page that the JavaScript developer hosted for them, entered their inputs, and got the results of the SDK for all of them in one batch.
+2. **They checked each other's tables.** The results came from the SDK, so they could be wrong. Whoever made a table sent the link of the page to a colleague, who opened the same table and checked it.
+3. **They sent the feature file.** The checked table went into a feature file, and the file went to the developers as the new checkpoints.
+4. **The JavaScript developer updated the Jest tests.** The feature file had been reviewed before it arrived, so the developer updated the tests from it with the API of `jest-bdd-generator`.
+5. **The other teams updated theirs.** They took the same feature file, and each team had its own way to bring it into its tests.
 
-The JavaScript developer also uses the page alone, to try many inputs at once and see whether the SDK works properly.
+The JavaScript developer also used the page alone, to try many inputs at once and see whether the SDK worked properly.
 
-## What they get
+## What they got
 
-- The operation team decides what is tested, in a file that they write themselves.
-- The developers receive test cases that somebody has already checked.
-- The JavaScript, Python, Java and Objective-C tests all follow the same cases.
+- The operation team decided what was tested, in a file that they wrote themselves.
+- The developers received test cases that somebody had already checked.
+- The JavaScript, Python, Java and Objective-C tests all followed the same cases.
 
 ## Try it in your team
 
