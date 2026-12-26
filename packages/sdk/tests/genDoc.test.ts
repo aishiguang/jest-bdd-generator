@@ -257,8 +257,31 @@ describe('cart', () => {
     //@Then the feature file is not overwritten
     expect(read(FEATURE)).toBe('Feature: written by hand\n');
 
-    //@And a short message has the line of the mistake
-    expect(output).toMatch(/^Error: tests\/cart\.test\.ts: .*\(7:1\)/);
+    //@And a short message says that the file has 2 describe() blocks and a feature file can only have one Feature
+    expect(output).toMatch(/^Error: tests\/cart\.test\.ts: /);
+    expect(output).toContain('has 2 describe() blocks');
+    expect(output).toContain('can only have one Feature');
+    expect(output.trim().split('\n')).toHaveLength(1);
+
+    //@And the command should exit with an error code
+    expect(status).toBe(1);
+  });
+
+  test('describe() inside of another one', async () => {
+    //@Given a tests file with a describe() inside of another one, and a written feature file
+    write(TESTS, TWO_FEATURES.replace('});\n});\ndescribe', '});\ndescribe').concat('});\n'));
+    write(FEATURE, 'Feature: written by hand\n');
+
+    //@When calling gen-doc
+    const { status, output } = genDoc();
+
+    //@Then the feature file is not overwritten
+    expect(read(FEATURE)).toBe('Feature: written by hand\n');
+
+    //@And a short message says that the file has 2 describe() blocks and a feature file can only have one Feature
+    expect(output).toMatch(/^Error: tests\/cart\.test\.ts: /);
+    expect(output).toContain('has 2 describe() blocks');
+    expect(output).toContain('can only have one Feature');
     expect(output.trim().split('\n')).toHaveLength(1);
 
     //@And the command should exit with an error code
@@ -274,7 +297,7 @@ describe('cart', () => {
 
     //@Then the feature file is written with a warning
     expect(read(FEATURE)).toContain('Feature: shop');
-    expect(output).toMatch(/^Warning: .*\(7:1\)/);
+    expect(output).toMatch(/^Warning: .*has 2 describe\(\) blocks/);
     expect(status).toBe(0);
   });
 });
