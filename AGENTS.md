@@ -11,5 +11,5 @@ Users read the rule in [`packages/website/docs/exampleCells.md`](packages/websit
 
 ## Order of work
 1. Describe the behavior in a `packages/sdk/docs/features/*.feature` file.
-2. Write the Jest tests in `packages/sdk/tests`, with the same steps as `//@Given`, `//@When` and `//@Then` comments.
+2. Write the Jest tests in `packages/sdk/tests`, with the same steps as `//@Given`, `//@When`, `//@Then` and `//@And` comments.
 3. Implement it.

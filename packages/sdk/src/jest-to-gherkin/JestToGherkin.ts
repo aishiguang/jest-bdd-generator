@@ -186,7 +186,7 @@ export class JestToGherkin extends Transpile {
           case 'Given':
           case 'Then':
           case 'When':
-            displayKey = `  ${prevstep?.key === step.key ? 'And' : step.key} `;
+            displayKey = `  ${prevstep?.key === step.key ? (step.conjunction ?? 'And') : step.key} `;
             displayValue = step.value;
             break;
           case 'Examples':

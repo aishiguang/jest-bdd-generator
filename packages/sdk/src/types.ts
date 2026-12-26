@@ -20,6 +20,8 @@ export type IStep = {
   isPending?: boolean;
   /** Gherkin keyword */
   key: IStepKey;
+  /** The keyword of the comment when it continues the step before it. `key` has the keyword of that step. */
+  conjunction?: 'And' | 'But' | '*';
   value: string;
   /**
    * Examples data for Scenario Outline.

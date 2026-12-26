@@ -212,7 +212,7 @@ export const customTransformerFactory: (
 export class Transpile {
   /**
    * The search schema for Jest to Gherkin transpilation. It looks for `describe`, `test`, `it` function calls.
-   * And ``@When ...``, `@Then ...`, `@Given ...` comments.
+   * And ``@When ...``, `@Then ...`, `@Given ...` comments, and `@And ...`, `@But ...`, `@* ...` that continue them.
    */
   searchSchema!: ISearchCallSchema;
   /**
@@ -466,6 +466,7 @@ export class Transpile {
 
   /**
    * Traverse the block to find comments that match `@When ...`, `@Then ...`, `@Given ...`.
+   * `@And ...`, `@But ...` and `@* ...` get the keyword of the step before them, or Given if there is none, as in Gherkin.
    * @param block {ts.Block} The block to be traversed. Usually the body of a function expression.
    * @param _lastItem {Step} The last step found. Used to accumulate source code.
    * @returns {Step[]} The retrieved steps from comments.
@@ -478,13 +479,18 @@ export class Transpile {
 
       commentRange?.forEach((range) => {
         const strComment = this.input.substring(range.pos, range.end);
-        const keywords = strComment?.match(/^\s*?\/\/\s*?@(When|Then|Given) (.+[^\s])\s*?$/);
+        const keywords = strComment?.match(/^\s*?\/\/\s*?@(When|Then|Given|And|But|\*) (.+[^\s])\s*?$/);
         if (!keywords) {
           return strComment;
         }
 
+        const keyword = keywords[1];
+        const isConjunction = keyword === 'And' || keyword === 'But' || keyword === '*';
+        const previousKey = (ret[ret.length - 1] ?? lastItem)?.key;
+        const inheritedKey = previousKey === 'When' || previousKey === 'Then' ? previousKey : 'Given';
         ret.push({
-          key: keywords[1] as IStepKey,
+          key: isConjunction ? inheritedKey : (keyword as IStepKey),
+          conjunction: isConjunction ? keyword : undefined,
           value: keywords[2],
           pos: {
             start: this.parsePosition(range.pos),
