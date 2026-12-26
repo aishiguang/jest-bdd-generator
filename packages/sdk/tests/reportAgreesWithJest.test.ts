@@ -134,7 +134,7 @@ describe('Reports agree with Jest', () => {
       .filter(isSample)
       .forEach((file) => {
         const source = fs.readFileSync(path.join(tests, file)).toString();
-        const needsPackage = /__dirname|from '\.\.?\//.test(source);
+        const needsPackage = /__dirname|from '\.\.?\/|jest-bdd-generator\/UI/.test(source);
         write(`tests/${name}/${file}`, needsPackage ? removeCode(source) : source);
       });
   }
