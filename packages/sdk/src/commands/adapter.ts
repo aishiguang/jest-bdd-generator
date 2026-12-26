@@ -15,10 +15,27 @@ export interface ICommand<Opt, Ret> {
   note?: string;
 }
 
-/** The command as it was typed, i.e. `jbgen report`, or `gen-report`, which has no subcommands. */
+/** The names from before `jbgen`, i.e. `gen-report`. They have no subcommands. */
+const OLD_NAME = /^gen-(\w+)$/;
+
+function getBinName(): string {
+  return path.basename(process.argv[1], '.js');
+}
+
+/** The command as it was typed, i.e. `jbgen report` or `gen-report`. */
 function getCommandName(): string {
-  const name = path.basename(process.argv[1], '.js');
-  return name.startsWith('gen-') ? name : `${name} ${process.argv[2]}`;
+  const name = getBinName();
+  return OLD_NAME.test(name) ? name : `${name} ${process.argv[2]}`;
+}
+
+/** Goes to the standard error, so that scripts that read the output of the command keep working. */
+function warnAboutOldName(): void {
+  const [oldName, subcommand] = getBinName().match(OLD_NAME) ?? [];
+  if (oldName) {
+    console.warn(
+      `Warning: ${oldName} will be removed in a later version. Run jbgen ${subcommand} instead, with the same options.`
+    );
+  }
 }
 
 function printUsage({
@@ -71,6 +88,7 @@ export function printFiles(files: IGeneratedFile[]): void {
 export async function run<Opt extends { [name in keyof Opt]?: string }, Ret>(
   command: ICommand<Opt, Ret>
 ): Promise<void> {
+  warnAboutOldName();
   if (process.argv.slice(2).some((arg) => arg === '--help' || arg === '-h')) {
     printUsage(command);
     return;

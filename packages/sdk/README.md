@@ -103,7 +103,7 @@ npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing
 
 Install the package in your project first, with `npm install --save-dev jest-bdd-generator`. Without it, `npx jbgen` looks for another package with the name `jbgen`, which is not ours. `npx jest-bdd-generator report` always finds this package.
 
-The commands of earlier versions, such as `gen-report`, still work.
+The commands of earlier versions, such as `gen-report`, still work, but they show a warning because they will be removed in a later version. Replace `gen-report`, `gen-test`, `gen-doc` and `gen-comments` with `jbgen report`, `jbgen test`, `jbgen doc` and `jbgen comments`. The options are the same.
 
 # Use it from code
 Everything that the commands do is also a function. The commands only read the options of the command line, call these functions, and print the result, so the options, defaults and path rules are the same:
