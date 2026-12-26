@@ -10,6 +10,8 @@ let testsFiles: string[] = [];
 /** A scenario of the feature files, or one of its examples, with the texts of its steps. */
 export interface IFeatureScenario {
   name: string;
+  /** The title without the values of the example. */
+  outlineTitle: string;
   steps: string[];
 }
 

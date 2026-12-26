@@ -6,6 +6,7 @@ import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
 import * as path from 'path';
 import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
+import { getOutline } from './feature-outline';
 import { getFeatureScenarios, getNameScore, getRealPath, IFeatureScenario } from './matched-tests';
 import { normalizeStepText } from '../step-text';
 import { Step, Result, ExampleStep, ExampleValue } from '../types';
@@ -19,6 +20,7 @@ type StepContext = {
     /** How many steps have run. Cucumber skips the steps after one that did not pass. */
     stepCount: number;
     exampleIndex?: number;
+    /** The title of the scenario in the tests. */
     parent: string;
     jestMappedResult?: AssertionResult;
     delegate: DelegateJest;
@@ -118,6 +120,24 @@ function isSameValue(text: string, value: ExampleValue | undefined, isCode: bool
   }
   return text !== '' && parseParam(text) === value;
 }
+
+/** What Jest fills in the titles of `test.each()`: `$name`, `$name.key`, `$#`, `%s`, `%#` and others. */
+const TITLE_PARAMS = /\$(?:#|[A-Za-z_$][\w$]*(?:\.[\w$]+)*)|%[psdifjoc#%$]/g;
+
+/** Builds the RegExp that matches the titles that Jest reports for the title in the source code. */
+function titleToRegExp(title: string): RegExp {
+  const literals = title.split(TITLE_PARAMS).map(escapeRegExp);
+  const params = [...title.matchAll(TITLE_PARAMS)].map(([param]) => (param === '%%' ? '%' : '.*'));
+  return new RegExp(`^${literals.map((text, i) => text + (params[i] ?? '')).join('')}$`, 's');
+}
+
+/** A failure counts when several results can belong to one example, so that a report never hides it. */
+function getWorstResult(results: AssertionResult[]): AssertionResult | undefined {
+  return results.find((result) => result.status === 'failed') ?? results[0];
+}
+
+/** A step with a table or a text block gets it as one more parameter. Cucumber runs one step at a time. */
+let hasStepArgument = false;
 
 /** Escapes a path for the patterns of Jest. Backslashes are left alone: Jest handles the ones of Windows. */
 function toPathPattern(filename: string): string {
@@ -287,6 +307,32 @@ export class DelegateJest {
     return { stepsInOrder, values };
   }
 
+  /**
+   * Finds the title in the tests for a scenario. The title of a Scenario Outline can be the same as in the tests, i.e.
+   * `add $a`, or have the names of its columns as `add <a>`.
+   */
+  findTitle(name: string, outlineTitle: string): string | undefined {
+    const titles = [name, outlineTitle, outlineTitle.replace(/<([^<>]+)>/g, '$$$1')];
+    return titles.find((title) => this.steps.some((s) => s.key === 'Scenario' && s.value === title));
+  }
+
+  /** The results of all the examples of a scenario, in their order. */
+  getResults(results: AssertionResult[], title: string): AssertionResult[] {
+    const sameTitle = results.filter((result) => result.title === title);
+    if (sameTitle.length > 0) {
+      return sameTitle;
+    }
+    // `add $a more` is a better match than `add $a` for the title `add 1 more`.
+    const getLength = (text: string): number => text.replace(TITLE_PARAMS, '').length;
+    const otherTitles = this.steps
+      .filter((s) => s.key === 'Scenario' && s.value !== title && getLength(s.value) > getLength(title))
+      .map((s) => titleToRegExp(s.value));
+    const regExp = titleToRegExp(title);
+    return results.filter(
+      (result) => regExp.test(result.title) && !otherTitles.some((other) => other.test(result.title))
+    );
+  }
+
   /** Collects the steps of one test file. `registerDelegates` runs it and hands the steps to Cucumber. */
   delegateTo(transpiledSteps: Step[]): void {
     const steps = transpiledSteps.map((step) => ({ ...step, sanitizedTitle: '' }));
@@ -308,10 +354,10 @@ export class DelegateJest {
   }
 
   /** How well this test file fits a scenario by its name, or 0 when it doesn't have the scenario or can't be used for it. */
-  matchScore({ pickle }: cucumber.ITestCaseHookParameter): number {
-    return this.steps.some((s) => s.key === 'Scenario' && s.value === pickle.name)
-      ? getNameScore(pickle.uri, this.filename)
-      : 0;
+  matchScore({ pickle, gherkinDocument }: cucumber.ITestCaseHookParameter): number {
+    return this.findTitle(pickle.name, getOutline(gherkinDocument, pickle).title) === undefined
+      ? 0
+      : getNameScore(pickle.uri, this.filename);
   }
 
   /** Whether the title of `describe()` is the name of the Feature. It decides between file names that fit equally well. */
@@ -320,45 +366,56 @@ export class DelegateJest {
   }
 
   /** Finds the Jest result of a scenario, by the values of its examples if there are any. */
-  async createContext({ pickle }: cucumber.ITestCaseHookParameter): Promise<StepContext['jest']> {
-    const { steps } = this;
-    const jestScenario = steps.find((step) => step.key === 'Scenario' && step.value === pickle.name);
+  async createContext({
+    pickle,
+    gherkinDocument
+  }: cucumber.ITestCaseHookParameter): Promise<StepContext['jest']> {
+    const outline = getOutline(gherkinDocument, pickle);
+    const title = this.findTitle(pickle.name, outline.title) ?? pickle.name;
+    const jestScenario = this.steps.find((step) => step.key === 'Scenario' && step.value === title);
+    const { examples, codeColumns } = jestScenario ?? {};
 
     const stepTexts = pickle.steps.map(({ text }) => text);
-    const { stepsInOrder, values: examplesScenario } = this.matchSteps(pickle.name, stepTexts);
-    const exampleIndex = jestScenario?.examples?.findIndex((v, row) => {
-      for (const k in examplesScenario) {
-        if (!isSameValue(examplesScenario[k], v[k], jestScenario.codeColumns?.[row]?.includes(k))) {
-          return false;
-        }
-      }
-      return true;
-    });
+    const { stepsInOrder, values } = this.matchSteps(title, stepTexts);
+    const findRows = (cells: Record<string, string>, rows: number[]): number[] =>
+      rows.filter((row) =>
+        Object.keys(cells).every((column) =>
+          isSameValue(cells[column], examples?.[row][column], codeColumns?.[row]?.includes(column))
+        )
+      );
+    const rowsOfSteps = findRows(values, [...(examples ?? []).keys()]);
+    // The columns that no step has only decide between examples that are the same in the steps.
+    const otherCells = Object.fromEntries(
+      Object.entries(outline.cells).filter(
+        ([column]) => !(column in values) && examples?.some((row) => column in row)
+      )
+    );
+    const rowsOfCells = findRows(otherCells, rowsOfSteps);
+    const rows = rowsOfCells.length > 0 ? rowsOfCells : rowsOfSteps;
 
     const cellWithoutQuotes =
-      exampleIndex === -1
-        ? Object.keys(examplesScenario).find((k) =>
-            jestScenario?.examples?.some(
-              (v, row) => v[k] === examplesScenario[k] && !jestScenario.codeColumns?.[row]?.includes(k)
-            )
+      examples && rows.length === 0
+        ? Object.keys(values).find((k) =>
+            examples.some((v, row) => v[k] === values[k] && !codeColumns?.[row]?.includes(k))
           )
         : undefined;
 
-    const result = await this.cachedResult;
-    const arrJestMappedResult = result.filter((r) => r.title === pickle.name);
+    const results = this.getResults(await this.cachedResult, title);
+    // `describe.each()` runs all the examples several times. With another number of results, their rows are not known.
+    const areRowsKnown = examples && examples.length > 0 && results.length % examples.length === 0;
     return {
       stepsInOrder,
       stepTexts,
       stepCount: 0,
-      exampleIndex,
-      parent: pickle.name,
+      parent: title,
       jestMappedResult:
-        exampleIndex === undefined
-          ? // The examples are not known, so a failure of any of them counts.
-            (arrJestMappedResult.find((r) => r.status === 'failed') ?? arrJestMappedResult[0])
-          : arrJestMappedResult[exampleIndex],
+        examples && rows.length === 0
+          ? undefined
+          : getWorstResult(
+              areRowsKnown ? results.filter((_result, i) => rows.includes(i % examples.length)) : results
+            ),
       delegate: this,
-      cellWithoutQuotes: cellWithoutQuotes === undefined ? undefined : examplesScenario[cellWithoutQuotes]
+      cellWithoutQuotes: cellWithoutQuotes === undefined ? undefined : values[cellWithoutQuotes]
     };
   }
 
@@ -428,12 +485,12 @@ export class DelegateJest {
 
     // Cucumber compares the number of parameters, and the callback has only `...args`.
     const numberOfParams = (pattern ? countGroups(pattern) : step.stepParams?.length) ?? 0;
-    Object.defineProperty(callback, 'length', { value: numberOfParams });
+    Object.defineProperty(callback, 'length', { get: () => numberOfParams + (hasStepArgument ? 1 : 0) });
 
-    // A Cucumber Expression can't have the optional backslashes.
-    const hasOptionalBackslash = /\\[/{}]/.test(cucumberStepKey);
+    // A Cucumber Expression can't have the optional backslashes, and its `{float}` does not match `1e3`.
+    const needsRegExp = /\\[/{}]|\{float\}/.test(cucumberStepKey);
     fnStepDefinition(
-      pattern ?? (hasOptionalBackslash ? expressionToRegExp(cucumberStepKey) : cucumberStepKey),
+      pattern ?? (needsRegExp ? expressionToRegExp(cucumberStepKey) : cucumberStepKey),
       callback
     );
   }
@@ -504,7 +561,7 @@ function registerSteps(delegates: DelegateJest[], scenarios: IFeatureScenario[])
 
   const [registrar] = delegates;
   const checked = new Set<string>();
-  scenarios.forEach(({ name, steps }) =>
+  scenarios.forEach(({ name, outlineTitle, steps }) =>
     steps.forEach((text) => {
       if (checked.has(text)) {
         return;
@@ -517,7 +574,7 @@ function registerSteps(delegates: DelegateJest[], scenarios: IFeatureScenario[])
       }
       // A text without quotes gets its own definition, for a message that explains the mistake.
       const mistake = delegates
-        .flatMap((delegate) => delegate.getStepPatterns(name))
+        .flatMap((delegate) => delegate.getStepPatterns(delegate.findTitle(name, outlineTitle) ?? name))
         .find(({ withMistakes }) => withMistakes.test(text));
       if (mistake) {
         checked.add(text);
@@ -582,6 +639,10 @@ export function registerDelegates(): void {
       );
     this.jest = await best.delegate.createContext(scenario);
     this.jest.hasTests = best.score > 0;
+  });
+
+  cucumber.BeforeStep(({ pickleStep }) => {
+    hasStepArgument = pickleStep.argument !== undefined;
   });
 
   const steps = delegates.flatMap((delegate) => delegate.steps).filter(isDefinableStep);

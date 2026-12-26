@@ -177,13 +177,17 @@ describe('Reports agree with Jest', () => {
   function getJestResults({ testResults }: JestReport, key: string): Outcome[] {
     const [feature, title] = key.split(/: (.*)/s);
     const testsRoot = path.join(fs.realpathSync(cwd), 'tests');
+    // Jest fills in the values of `$a`.
+    const titles = new RegExp(
+      `^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\$a\b/g, '\\S+')}$`
+    );
     return testResults
       .filter(({ name }) => {
         const file = path.relative(testsRoot, name).split(path.sep).join('/');
         return file.startsWith(`${feature}.`) || file.startsWith(`${feature}/`);
       })
       .flatMap(({ assertionResults }) => assertionResults)
-      .filter((result) => result.title === title)
+      .filter((result) => titles.test(result.title))
       .map(({ status }) => (title.startsWith('unfinished') && status === 'passed' ? 'pending' : status));
   }
 

@@ -70,6 +70,23 @@ function isReturnPending(statement: ts.Statement): boolean {
   );
 }
 
+/** The blocks of an `if`, a loop or a `try`, in the order of the code. */
+function getNestedBlocks(statement: ts.Statement | undefined): ts.Block[] {
+  if (!statement) {
+    return [];
+  } else if (ts.isBlock(statement)) {
+    return [statement];
+  } else if (ts.isIfStatement(statement)) {
+    return [...getNestedBlocks(statement.thenStatement), ...getNestedBlocks(statement.elseStatement)];
+  } else if (ts.isIterationStatement(statement, false)) {
+    return getNestedBlocks(statement.statement);
+  } else if (ts.isTryStatement(statement)) {
+    const { tryBlock, catchClause, finallyBlock } = statement;
+    return [tryBlock, catchClause?.block, finallyBlock].flatMap(getNestedBlocks);
+  }
+  return [];
+}
+
 function searchCallName(node: ISearchableExpression): string | string[] | void {
   if (ts.isParenthesizedExpression(node) && ts.isBinaryExpression(node.expression)) {
     return searchCallName(node.expression.right as ts.Identifier | ts.ParenthesizedExpression);
@@ -142,6 +159,15 @@ function traverseChildren(
             traverseArguments(arrArgsMap, callExpression, context);
 
             if (arrArgsMap.chain) {
+              const { expression } = callExpression;
+              if (
+                ts.isTaggedTemplateExpression(expression) &&
+                ts.isPropertyAccessExpression(expression.tag)
+              ) {
+                const { escapedText } = expression.tag.name;
+                arrArgsMap.chain.find(({ keyword }) => keyword === escapedText)?.onTemplate?.(expression);
+                return subNode;
+              }
               let subExpression: ts.CallExpression | ts.PropertyAccessExpression = callExpression;
               while (subExpression.expression) {
                 if (ts.isPropertyAccessExpression(subExpression.expression)) {
@@ -208,6 +234,8 @@ export type IArgumentsSearchContext = {
 };
 export type ISearchExpressionSchema = {
   keyword: string;
+  /** Called for the template table of `` test.each`...` ``. */
+  onTemplate?: (template: ts.TaggedTemplateExpression) => void;
   /** Called once for each call, also when it has no arguments. */
   onCall?: (callExpression: ts.CallExpression, statement: ts.Node) => void;
   arguments: { callback?: ICallbackOnFunctionExpression; searchCallSchema?: ISearchCallSchema }[];
@@ -502,22 +530,22 @@ export class Transpile {
    * `@And ...`, `@But ...` and `@* ...` get the keyword of the step before them, or Given if there is none, as in Gherkin.
    * @param block {ts.Block} The block to be traversed. Usually the body of a function expression.
    * @param _lastItem {Step} The last step found. Used to accumulate source code.
+   * @param isNested {boolean} Whether the block is a part of a statement, such as `if`.
    * @returns {Step[]} The retrieved steps from comments.
    */
-  getComments(block: ts.Block, _lastItem?: Step): Transpile['output'] {
+  getComments(block: ts.Block, _lastItem?: Step, isNested: boolean = false): Transpile['output'] {
     const ret: Transpile['output'] = [];
     let lastItem = _lastItem;
-    const isIfBlock = ts.isIfStatement(block.parent);
     // Nothing is tested yet when a test has only comments.
-    const isEmptyTest = block.statements.length === 0 && !isIfBlock;
+    const isEmptyTest = block.statements.length === 0 && !isNested;
     const addSteps = (commentsPos: number, end: number, hasCode: boolean): void => {
-      // The start of the comments of the current step, when no code follows them. The ones in an `if` block are a part
-      // of its code.
+      // The start of the comments of the current step, when no code follows them. The ones in a nested block are
+      // a part of its code.
       let start = commentsPos;
       const addComments = (endOfComments: number): void => {
         const step = ret[ret.length - 1] ?? lastItem;
         const comment = this.input.substring(start, endOfComments).trimEnd();
-        if (!hasCode && !isIfBlock && comment && step?.sourceCode) {
+        if (!hasCode && !isNested && comment && step?.sourceCode) {
           step.sourceCode.comment = comment;
         }
         start = endOfComments;
@@ -578,11 +606,12 @@ export class Transpile {
           );
         }
       }
-      if (ts.isIfStatement(fnHandler) && ts.isBlock(fnHandler.thenStatement)) {
-        // The code before the first comment of the block already belongs to the last step, as a part of the `if`.
-        const context = lastItem && { ...lastItem, sourceCode: undefined };
-        ret.push(...this.getComments(fnHandler.thenStatement, context));
-      }
+      getNestedBlocks(fnHandler).forEach((nestedBlock) => {
+        // The code before the first comment of the block already belongs to the last step, as a part of the statement.
+        const previous = ret[ret.length - 1] ?? lastItem;
+        const context = previous && { ...previous, sourceCode: undefined };
+        ret.push(...this.getComments(nestedBlock, context, true));
+      });
     });
     // The comments after the last statement have no code.
     addSteps(block.statements.length > 0 ? block.statements.end : block.getStart() + 1, block.end - 1, false);

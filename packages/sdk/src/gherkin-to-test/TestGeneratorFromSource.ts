@@ -59,6 +59,22 @@ function isPartOf(statement: ts.Node, others: Set<ts.Node>): boolean {
   return false;
 }
 
+/** The code of a test before its first step, or around it, such as `try { //@Given ...`. */
+function getLeadingStatements(steps: Step[], scenarioName?: string): ts.Statement[] {
+  const scenario = steps.find((s) => s.key === 'Scenario' && s.value === scenarioName);
+  const firstStep = steps.find((s) => isStep(s) && s.parent === scenarioName);
+  if (!scenario || !firstStep) {
+    return [];
+  }
+  return [...new Set(scenario.sourceCode?.statements ?? [])].filter(
+    (statement) => statement.getStart() < firstStep.pos.start.pos
+  );
+}
+
+function isStep({ key }: Step): boolean {
+  return key === 'Given' || key === 'When' || key === 'Then';
+}
+
 /** Makes code safe to be placed inside of a block comment. */
 function escapeComment(code: string): string {
   return code.replace(/\*\//g, '*\\/');
@@ -160,6 +176,9 @@ export class TestGeneratorFromSource {
       .map((p) => {
         let lastKeyword: string | undefined;
         const usedStatements = new Set<ts.Node>();
+        const leadingStatements = getLeadingStatements(steps, p.scenario?.name);
+        leadingStatements.forEach((a) => usedStatements.add(a));
+        const leadingCode = leadingStatements.map((a) => a.getFullText()).join('');
         const sourceSteps = p.scenario?.steps
           .map((pStep) => {
             const criteria = normalizeStepText(pStep.text);
@@ -243,7 +262,7 @@ export class TestGeneratorFromSource {
           });
         }
         const fnParams = sourceParams.length > 0 ? `{ ${sourceParams} }` : '';
-        return `${fnTitle}(${JSON.stringify(p.scenario?.name)}, async (${fnParams}) => {\n${sourceSteps}\n});`;
+        return `${fnTitle}(${JSON.stringify(p.scenario?.name)}, async (${fnParams}) => {${leadingCode}\n${sourceSteps}\n});`;
       })
       .join('\n');
 

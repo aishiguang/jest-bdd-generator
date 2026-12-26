@@ -13,6 +13,7 @@ import {
   ITree,
   matchTests
 } from '../path-rules';
+import { getOutline } from '../jest-execute/feature-outline';
 import { skipDividerLines } from '../divider-lines';
 import {
   getRealPath,
@@ -56,9 +57,11 @@ function readScenarios(featureFiles: string[]): IFeatureScenario[] {
         new gherkin.GherkinClassicTokenMatcher()
       );
       const document = parser.parse(fs.readFileSync(file).toString());
-      return gherkin
-        .compile(document, file, newId)
-        .map(({ name, steps }) => ({ name, steps: steps.map(({ text }) => text) }));
+      return gherkin.compile(document, file, newId).map((pickle) => ({
+        name: pickle.name,
+        outlineTitle: getOutline(document, pickle).title,
+        steps: pickle.steps.map(({ text }) => text)
+      }));
     } catch {
       // Cucumber reads the file again, and reports the mistake.
       return [];
