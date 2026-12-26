@@ -34,11 +34,15 @@ Examples:
     | "await expect(load()).resolves.not.toBeNull();"        |
     | "return expect(load()).resolves.toBe(1);"              |
 
-Scenario: assertion of a promise that fails
-    Given an async test where the second of two awaited assertions fails
+Scenario: only one of the assertions fails
+    Given an async test where the second assertion fails, with <assertions>
     When calling gen-doc and then gen-report with its output
     Then only the second assertion is reported as failed
     And the command should exit with an error code
+Examples:
+    | assertions                                                                        |
+    | "await expect(load()).resolves.toBe(1); await expect(load()).resolves.toBe(2);"   |
+    | "expect(cart.id).toBe(1); expect(cart.id).toBe(2);"                               |
 
 Scenario: expression of several lines in the examples
     Given an example with an object of several lines and a comment
