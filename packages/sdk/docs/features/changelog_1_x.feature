@@ -101,6 +101,24 @@ Examples:
     | "jbgen"              | "Usage: jbgen report"              |
     | "jest-bdd-generator" | "Usage: jest-bdd-generator report" |
 
+Scenario: old command names
+    Given a project that uses jest-bdd-generator
+    When running <old> and <new> with the same options
+    Then both have the same standard output and exit code
+    And only <old> warns that it will be removed, and says to run <new>
+Examples:
+    | old            | new              |
+    | "gen-report"   | "jbgen report"   |
+    | "gen-doc"      | "jbgen doc"      |
+    | "gen-test"     | "jbgen test"     |
+    | "gen-comments" | "jbgen comments" |
+
+Scenario: old command names keep their exit code
+    Given a project with a test that fails
+    When running gen-report
+    Then the command should exit with an error code
+    And the warning is only in the standard error
+
 Scenario: updating to 1.x in a project with an older Jest
     Given a project that uses Jest <version>
     When updating jest-bdd-generator to 1.x

@@ -2,7 +2,7 @@ Feature: gen-doc writes the assertions as steps
 
 Scenario: assertion of several lines
     Given a test with an assertion of several lines, with <content>
-    When calling gen-doc and then gen-report with its output
+    When calling jbgen doc and then jbgen report with its output
     Then the feature file has the assertion in one line, as <step>
     And every scenario of the tests is reported as passed
 Examples:
@@ -15,7 +15,7 @@ Examples:
 
 Scenario: assertion without an argument
     Given a test with <assertion>
-    When calling gen-doc and then gen-report with its output
+    When calling jbgen doc and then jbgen report with its output
     Then the feature file has the assertion as a step
     And every scenario of the tests is reported as passed
 Examples:
@@ -25,7 +25,7 @@ Examples:
 
 Scenario: assertion of a promise
     Given an async test with <assertion>
-    When calling gen-doc and then gen-report with its output
+    When calling jbgen doc and then jbgen report with its output
     Then the feature file has the assertion as a step
     And every scenario of the tests is reported as passed
 Examples:
@@ -36,7 +36,7 @@ Examples:
 
 Scenario: only one of the assertions fails
     Given an async test where the second assertion fails, with <assertions>
-    When calling gen-doc and then gen-report with its output
+    When calling jbgen doc and then jbgen report with its output
     Then only the second assertion is reported as failed
     And the command should exit with an error code
 Examples:
@@ -46,25 +46,25 @@ Examples:
 
 Scenario: expression of several lines in the examples
     Given an example with an object of several lines and a comment
-    When calling gen-doc and then gen-report with its output
+    When calling jbgen doc and then jbgen report with its output
     Then the feature file has the object in one line, without the comment
     And every scenario of the tests is reported as passed
 
 Scenario: feature file that would not be valid
     Given a tests file with two features, which Gherkin does not allow, and a written feature file
-    When calling gen-doc
+    When calling jbgen doc
     Then the feature file is not overwritten
     And a short message says that the file has 2 describe() blocks and a feature file can only have one Feature
     And the command should exit with an error code
 
 Scenario: describe() inside of another one
     Given a tests file with a describe() inside of another one, and a written feature file
-    When calling gen-doc
+    When calling jbgen doc
     Then the feature file is not overwritten
     And a short message says that the file has 2 describe() blocks and a feature file can only have one Feature
     And the command should exit with an error code
 
 Scenario: new feature file that is not valid
     Given a tests file with two features, which Gherkin does not allow, and no feature file
-    When calling gen-doc
+    When calling jbgen doc
     Then the feature file is written with a warning
