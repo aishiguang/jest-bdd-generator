@@ -14,6 +14,11 @@
       "packageName": "jest-bdd-generator",
       "comment": "TestOracle: NaN, -0 and infinite numbers stay in the link",
       "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The web UI has its styles when a website that is rendered on a server is opened directly",
+      "type": "minor"
     }
   ],
   "packageName": "jest-bdd-generator"

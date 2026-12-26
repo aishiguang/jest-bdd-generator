@@ -15,11 +15,12 @@ const INCOMPLETE_LINK =
   'This link is not complete, so its table cannot be opened. Ask for the whole link again.';
 
 const BACKGROUND_EDITOR = THEME[1];
-const EditorWrap = styled('section')`
+// The fixed ids give a server and a browser the same class names. Otherwise the page has no styles at first.
+const EditorWrap = styled('section').withConfig({ componentId: 'jbgen-oracle-EditorWrap' })`
   background: ${BACKGROUND_EDITOR};
   width: 50em;
 `;
-const Toolbox = styled('div')`
+const Toolbox = styled('div').withConfig({ componentId: 'jbgen-oracle-Toolbox' })`
   display: flex;
   color: ${THEME[5]};
   button {
@@ -40,7 +41,7 @@ const Toolbox = styled('div')`
     }
   }
 `;
-const ExpressionEditorWrap = styled('div')`
+const ExpressionEditorWrap = styled('div').withConfig({ componentId: 'jbgen-oracle-ExpressionEditorWrap' })`
   > div {
     border-bottom: solid 1px ${THEME[3]};
     font-size: 12px;
@@ -88,7 +89,7 @@ const ExpressionEditorWrap = styled('div')`
   }
 `;
 
-const PasteReceiver = styled('div')`
+const PasteReceiver = styled('div').withConfig({ componentId: 'jbgen-oracle-PasteReceiver' })`
   padding: 5em 0;
   margin: 1em;
   text-align: center;
@@ -112,12 +113,12 @@ const PasteReceiver = styled('div')`
     color: #888;
   }
 `;
-const Cell = styled('span')`
+const Cell = styled('span').withConfig({ componentId: 'jbgen-oracle-Cell' })`
   text-align: right;
   background: ${THEME[3]};
   height: 1.5em;
 `;
-const RowHead = styled('label')`
+const RowHead = styled('label').withConfig({ componentId: 'jbgen-oracle-RowHead' })`
   transition: all 0.3s;
   display: inline-flex;
   min-height: 0.6em;
@@ -130,7 +131,7 @@ const RowHead = styled('label')`
     height: 1.5em;
   }
 `;
-const Table = styled('article')`
+const Table = styled('article').withConfig({ componentId: 'jbgen-oracle-Table' })`
   font-size: 10px;
   width: 100%;
   position: relative;
@@ -227,7 +228,7 @@ function convertStringyValue<T extends IExpressionValue>(
   return convertValue(reference, rawValue) as T | undefined;
 }
 
-const LinkMessage = styled('p')`
+const LinkMessage = styled('p').withConfig({ componentId: 'jbgen-oracle-LinkMessage' })`
   padding: 1em;
   border: solid 1px ${THEME[2]};
   border-radius: 0.4em;

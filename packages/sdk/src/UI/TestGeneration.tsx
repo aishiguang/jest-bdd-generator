@@ -8,13 +8,14 @@ import { Step } from '../types';
 
 type IRefEditor = Parameters<OnMount>[0];
 
-const LineWrapper = styled('div')`
+// The fixed ids give a server and a browser the same class names. Otherwise the page has no styles at first.
+const LineWrapper = styled('div').withConfig({ componentId: 'jbgen-generation-LineWrapper' })`
   display: flex;
   > * {
     flex: 1 1 auto;
   }
 `;
-const ColumnWrapper = styled('div')`
+const ColumnWrapper = styled('div').withConfig({ componentId: 'jbgen-generation-ColumnWrapper' })`
   display: flex;
   flex-direction: column;
 `;
