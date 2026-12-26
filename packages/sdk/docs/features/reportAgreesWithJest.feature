@@ -6,6 +6,13 @@ Scenario: all the samples as one big project
     Then every example has the result of Jest in the report
     And only the known exceptions are different
 
+Scenario: the big project after jbgen test
+    Given the features and tests of the SDK, the demo and the samples in one project
+    When calling jbgen test for all of them, and replacing the tests by its output
+    Then no test is lost
+    And calling it again changes nothing
+    And every example still has the result of Jest in the report
+
 Scenario Outline: each example has its own result
     Given tests with <style>, where only the last example fails
     When calling jbgen report
