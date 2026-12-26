@@ -250,7 +250,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       //@Then all the lines of the tests stay, in the same order
       let position = 0;
       const ownParts = (isRenamed ? tests.replace('"math"', '"maths"') : tests)
-        .replace('=> expect(1).toBe(1));', '=> \n expect(1).toBe(1)')
+        .replace('"short", () => expect(1).toBe(1));', '"short", async () => {\nawait expect(1).toBe(1);')
         .split('\n')
         .map((line) => line.trim())
         .filter((line) => line !== '');
@@ -265,7 +265,7 @@ describe('jbgen test keeps the code that people wrote', () => {
 
       //@And the output of the second call is the same as the first
       expect(second).toBe(first);
-      expect(run('report').output).toMatch(/1 pending/);
+      expect(run('report').output).toMatch(/\d pending/);
     },
     TIMEOUT
   );

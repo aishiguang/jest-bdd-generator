@@ -1,12 +1,27 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import * as ts from 'typescript';
 import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@cucumber/gherkin';
-import { GherkinDocument, IdGenerator, TableCell /*, PickleStep */ } from '@cucumber/messages';
+import { GherkinDocument, IdGenerator, Scenario, TableCell /*, PickleStep */ } from '@cucumber/messages';
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
 import { skipDividerLines } from '../divider-lines';
-import { CELL_RULE, isUnknownIdentifier, toExpression } from '../example-cells';
+import { CELL_RULE, getCodePattern, isUnknownIdentifier, toExpression } from '../example-cells';
 import { normalizeStepText } from '../step-text';
-import { Step } from '../types';
+import { ExampleStep, Step } from '../types';
+import {
+  applyEdits,
+  editFunction,
+  findCall,
+  getBlock,
+  getEndOfLineComments,
+  getFunction,
+  getOuterDescribe,
+  getParameters,
+  getStartWithComments,
+  getStatementCode,
+  getTestFunctionName,
+  ISourceEdit,
+  isInside
+} from './tests-source';
 
 export * from '../types';
 
@@ -49,34 +64,72 @@ function toVariableName(column: string): string {
 /** The code of a step that is not implemented yet. */
 const TODO = [`  // TODO: implement assertions here;`, `  return 'pending';`, ``];
 
-/** Whether a statement is a part of one of the others, such as the code in an `if` block. */
-function isPartOf(statement: ts.Node, others: Set<ts.Node>): boolean {
-  for (let node = statement.parent as ts.Node | undefined; node; node = node.parent as ts.Node | undefined) {
-    if (others.has(node)) {
-      return true;
-    }
-  }
-  return false;
-}
+/** A step that `jbgen test` wrote, and nobody changed. */
+const TEMPLATE = /^\s*\/\/@[^\n]+\s+\/\/ TODO: implement assertions here;?\s+return ['"]pending['"];?\s*$/;
 
-/**
- * The code of a test before its first step comment, or around it, such as `try { //@Given ...`. It is all the code when
- * the test has no step comments.
- */
-function getLeadingStatements(steps: Step[], scenario: Step | undefined): ts.Statement[] {
-  const firstStep = steps.find((s) => isStep(s) && s.sourceCode && s.parent === scenario?.value);
-  return [...new Set(scenario?.sourceCode?.statements ?? [])].filter(
-    (statement) => !firstStep || statement.getStart() < firstStep.pos.start.pos
-  );
-}
+/** A test of the source code, and the scenario that it implements. */
+type OwnTest = { scenario: Step; call: ts.CallExpression };
 
-/** Adds the code of the next step. A comment at the end of a line, such as `a(); // why`, is at the start of that code. */
-function joinCode(code: string, next: string): string {
-  return /^[ \t]*\/\/(?!@)/.test(next) ? `${code}${next}` : `${code}\n${next}`;
-}
+/** A part of the body of a test. `ownIndex` is the position of its step in the source code. */
+type BodyPart = { code: string; ownIndex?: number };
+
+type ExampleRow = { column: string; cell: TableCell }[];
 
 function isStep({ key }: Step): boolean {
   return key === 'Given' || key === 'When' || key === 'Then';
+}
+
+/** The code of the steps of a test, and the code before its first step. */
+function getOwnCode(
+  source: string,
+  block: ts.Block,
+  scenario: Step,
+  ownSteps: Step[]
+): {
+  leadingCode: string;
+  stepCodes: string[];
+} {
+  const statements = [...block.statements];
+  const used = new Set<ts.Statement>();
+  const getCode = (ownStatements: ts.Statement[], comment: string = ''): string => {
+    // The other statements are in a block, such as `if`, and are a part of its code.
+    const newStatements = statements.filter((a) => ownStatements.includes(a) && !used.has(a));
+    newStatements.forEach((a) => used.add(a));
+    const code = newStatements.map((a) => getStatementCode(source, a, a === statements[0])).join('');
+    // The comments after the last statement start with the ones in its line, which are already there.
+    const { end } = block.statements;
+    const behind = statements.length > 0 ? source.substring(end, getEndOfLineComments(source, end)) : '';
+    return `${code}${behind && comment.startsWith(behind) ? comment.slice(behind.length) : comment}`;
+  };
+  const firstStep = ownSteps[0]?.pos.start.pos ?? block.end;
+  const leadingCode = getCode(
+    // It is all the code when the test has no step comments, and can be around a step: `try { //@Given ...`.
+    statements.filter((a) => a.getStart() < firstStep),
+    scenario.sourceCode?.comment
+  );
+  const stepCodes = ownSteps.map(({ sourceCode }) =>
+    getCode(sourceCode?.statements ?? [], sourceCode?.comment)
+  );
+  return { leadingCode, stepCodes };
+}
+
+/** Whether the examples of the tests have the values of the feature file, maybe with another format. */
+function hasSameExamples({ examples = [], codeColumns }: Partial<ExampleStep>, rows: ExampleRow[]): boolean {
+  return (
+    examples.length === rows.length &&
+    rows.every((row, i) => {
+      const columns = new Set([...Object.keys(examples[i]), ...row.map(({ column }) => column)]);
+      return [...columns].every((column) => {
+        const cell = row.find((item) => item.column === column)?.cell;
+        const value = examples[i][column];
+        if (!cell || value === undefined) {
+          return false;
+        }
+        const code = codeColumns?.[i]?.includes(column) ? String(value) : JSON.stringify(value);
+        return new RegExp(`^${getCodePattern(getCellExpression(cell))}$`).test(code);
+      });
+    })
+  );
 }
 
 /** Makes code safe to be placed inside of a block comment. */
@@ -163,151 +216,273 @@ export class TestGeneratorFromSource {
       return undefined;
     }
 
-    const hasScenario = (from: Step[], name?: string): boolean =>
-      from.some((s) => s.key === 'Scenario' && s.value === name);
-    const knownSteps = [...steps, ...stepsOfOtherFiles];
     const scenarios = plan.feature.children
       .flatMap((child) => child.rule?.children ?? [child])
-      .filter((child) => child.scenario);
-    const missingScenarios = scenarios.filter(
-      ({ scenario }) => hasScenario(steps, scenario?.name) || !hasScenario(stepsOfOtherFiles, scenario?.name)
+      .flatMap(({ scenario }) => scenario ?? []);
+    const ownTests = scenarios.map((scenario) => this.findTest(steps, scenario));
+    const isMissing = scenarios.map(
+      ({ name }, i) =>
+        !ownTests[i] && !stepsOfOtherFiles.some((s) => s.key === 'Scenario' && s.value === name)
     );
-    if (scenarios.length > 0 && missingScenarios.length === 0) {
+    if (scenarios.length > 0 && !ownTests.some(Boolean) && !isMissing.includes(true)) {
       return '';
     }
 
-    const statements = missingScenarios
-      .map((p) => {
-        let lastKeyword: string | undefined;
-        const usedStatements = new Set<ts.Node>();
-        const ownScenario = steps.find((s) => s.key === 'Scenario' && s.value === p.scenario?.name);
-        const leadingStatements = getLeadingStatements(steps, ownScenario);
-        leadingStatements.forEach((a) => usedStatements.add(a));
-        const leadingCode = [
-          ...leadingStatements.map((a) => a.getFullText()),
-          ownScenario?.sourceCode?.comment ?? ''
-        ].join('');
-
-        const planSteps = (p.scenario?.steps ?? []).map((pStep) => {
-          const criteria = normalizeStepText(pStep.text);
-          const keyword = ['And ', 'But ', '* '].includes(pStep.keyword)
-            ? (lastKeyword ?? 'Given ')
-            : pStep.keyword;
-          lastKeyword = keyword;
-          const source = knownSteps.find(
-            (s) => normalizeStepText(s.value) === criteria && s.parent === p.scenario?.name
-          );
-          if (!source?.sourceCode) {
-            return { pStep, criteria, keyword, source };
-          }
-          const { statements: ownStatements = [], comment = '' } = source.sourceCode;
-          const newStatements = ownStatements.filter((a) => !isPartOf(a, usedStatements));
-          newStatements.forEach((a) => usedStatements.add(a));
-          const code = [
-            `${newStatements.map((a) => a.getFullText()).join('')}${comment}`,
-            ...(source.isPending ? TODO : [])
-          ].join('\n');
-          return { pStep, criteria, keyword, source, code };
-        });
-        // The code that the test already has. It can have the comments of an earlier call.
-        const ownCode = [leadingCode, ...planSteps.map(({ code }) => code ?? '')].join('\n');
-
-        const sourceSteps = planSteps
-          .flatMap(({ pStep, criteria, keyword, source, code }) => {
-            if (code !== undefined) {
-              return code;
-            }
-            const isInOwnCode =
-              source &&
-              [...usedStatements].some((a) => a.pos <= source.pos.start.pos && a.end >= source.pos.end.pos);
-            if (isInOwnCode) {
-              // An assertion without a step comment, which is a step in the feature files of `jbgen doc`.
-              return [];
-            }
-
-            const sourceInOtherScenario = knownSteps.find(
-              (s) =>
-                normalizeStepText(s.value) === criteria &&
-                (s.sourceCode?.statements?.length || !s.sourceCode?.comment)
-            );
-            if (sourceInOtherScenario) {
-              const title = escapeComment(`FOUND: @${keyword}${pStep.text}`);
-              if (ownCode.split('\n').some((line) => line.replace(/^[\s*]+/, '').trimEnd() === title)) {
-                return [];
-              }
-              const comment = [
-                `*     FOUND: @${keyword}${pStep.text}`,
-                `*     FROM: (Scenario)${sourceInOtherScenario.parent} - [Step]${sourceInOtherScenario.key} ${sourceInOtherScenario.value}`,
-                `*     referenced: [${sourceInOtherScenario.sourceCode?.imports}]`,
-                `*     declared: [${sourceInOtherScenario.sourceCode?.exports}]`,
-                `* (remove this comments block with: /^\\s*?\\/\\*\\*\\n\\*\\s*?FOUND: @.+\\n(\\*.+\\n)+/g )`,
-                `${(sourceInOtherScenario.sourceCode?.statements?.map((a) => a.getFullText()) ?? []).join(
-                  ''
-                )}`
-              ].join('\n');
-              return `/**\n${escapeComment(comment)}\n*/`;
-            }
-
-            return [`//@${keyword}${pStep.text}`, ...TODO].join('    \n');
-          })
-          .reduce(joinCode, leadingCode);
-
-        let fnTitle = 'test';
-        let sourceParams: string[] = [];
-        const rows = (p.scenario?.examples ?? []).flatMap(({ tableHeader, tableBody }) => {
-          const columns = tableHeader?.cells.map((cell) => cell.value) ?? [];
-          return tableBody.map((line) => line.cells.map((cell, i) => ({ column: columns[i], cell })));
-        });
-        if (rows.length > 0) {
-          rows.flat().forEach(({ cell }) => {
-            if (
-              isUnknownIdentifier(cell.value, this.source ?? '') &&
-              !this.unknownIdentifiers.includes(cell.value)
-            ) {
-              this.unknownIdentifiers.push(cell.value);
-            }
-          });
-          const exp = rows
-            .map((row) => {
-              const lineExpression = row
-                .map(({ column, cell }) => {
-                  const key = isIdentifier(column) ? column : JSON.stringify(column);
-                  return `${key}: ${getCellExpression(cell)}`;
-                })
-                .join(', ');
-              return `{${lineExpression}}`;
-            })
-            .join(',\n  ');
-          fnTitle = `test.each([\n  ${exp}\n])`;
-          sourceParams = [...new Set(rows.flat().map(({ column }) => column))].map((column) => {
-            const variable = toVariableName(column);
-            if (variable === column) {
-              return column;
-            }
-            return `${isIdentifier(column) ? column : JSON.stringify(column)}: ${variable}`;
-          });
-        }
-        const fnParams = sourceParams.length > 0 ? `{ ${sourceParams} }` : '';
-        return `${fnTitle}(${JSON.stringify(p.scenario?.name)}, async (${fnParams}) => {${sourceSteps}\n});`;
-      })
-      .join('\n');
-
+    const knownSteps = [...steps, ...stepsOfOtherFiles];
+    const sourceFile = this.transpiler?.sourceFile;
     const feature = steps.find((s) => s.key === 'Feature' && s.value === plan.feature?.name);
-    if (feature?.sourceCode?.statements?.length) {
-      const contents = feature.sourceCode.statements;
-      const head = this.source.substring(0, contents[0].getFullStart());
-      const tail = this.source.substring(contents[contents.length - 1].end);
+    const [firstTest] = ownTests.flatMap((test) => test ?? []);
+    const describe =
+      (feature && sourceFile && findCall(sourceFile, feature)) ??
+      (firstTest && getOuterDescribe(firstTest.call));
+    const describeBlock = getBlock(describe);
 
-      return [head, statements, tail].join('\n');
-    } else {
+    if (!sourceFile || !describe || !describeBlock) {
       return [
         this.getImports(),
         '',
         `describe(${JSON.stringify(plan.feature.name)}, () => {`,
-        statements,
+        ...scenarios
+          .filter((_scenario, i) => isMissing[i])
+          .map((scenario) => this.generateTest(scenario, knownSteps)),
         '});'
       ].join('\n');
     }
+
+    // Only the tests of the scenarios are changed, and everything else in the file stays as it is.
+    const edits = scenarios.flatMap((scenario, i) => {
+      const test = ownTests[i];
+      if (test) {
+        return this.updateTest(test, scenario, steps, knownSteps);
+      } else if (!isMissing[i]) {
+        return [];
+      }
+      const start = this.getPositionOfNewTest(describeBlock, ownTests, i);
+      return [{ start, end: start, text: `\n\n${this.generateTest(scenario, knownSteps)}\n\n` }];
+    });
+    const [title] = describe.arguments;
+    const isOnlyBlock = steps.filter((s) => s.key === 'Feature').length === 1;
+    if (!feature && isOnlyBlock && ts.isStringLiteralLike(title)) {
+      // The feature has another name now.
+      edits.push({ start: title.getStart(), end: title.end, text: JSON.stringify(plan.feature.name) });
+    }
+    return applyEdits(this.source, edits);
+  }
+
+  /** Finds the test of a scenario. The title of `test.each()` can have `$a` where the feature file has `<a>`. */
+  private findTest(steps: Step[], { name }: Scenario): OwnTest | undefined {
+    const sourceFile = this.transpiler?.sourceFile;
+    const titles = [name, name.replace(/<([^<>]+)>/g, '$$$1')];
+    const scenario = titles
+      .flatMap((title) => steps.find((s) => s.key === 'Scenario' && s.value === title) ?? [])
+      .shift();
+    const call = scenario && sourceFile && findCall(sourceFile, scenario);
+    return call && { scenario, call };
+  }
+
+  /** New tests have the place of their scenario in the feature file: next to the tests of the closest scenarios. */
+  private getPositionOfNewTest(block: ts.Block, ownTests: (OwnTest | undefined)[], index: number): number {
+    const findStatement = (tests: (OwnTest | undefined)[]): ts.Statement | undefined =>
+      tests
+        .flatMap((test) => block.statements.find((statement) => test && isInside(test.call, statement)) ?? [])
+        .shift();
+    const previous = findStatement(ownTests.slice(0, index).reverse());
+    if (previous) {
+      return getEndOfLineComments(this.source, previous.end);
+    }
+    const next = findStatement(ownTests.slice(index + 1));
+    return next ? getStartWithComments(this.source, next) : block.end - 1;
+  }
+
+  /** The values of the `Examples` of a scenario. */
+  private getRows({ examples }: Scenario): ExampleRow[] {
+    const rows = examples.flatMap(({ tableHeader, tableBody }) => {
+      const columns = tableHeader?.cells.map((cell) => cell.value) ?? [];
+      return tableBody.map((line) => line.cells.map((cell, i) => ({ column: columns[i], cell })));
+    });
+    rows.flat().forEach(({ cell }) => {
+      if (
+        isUnknownIdentifier(cell.value, this.source ?? '') &&
+        !this.unknownIdentifiers.includes(cell.value)
+      ) {
+        this.unknownIdentifiers.push(cell.value);
+      }
+    });
+    return rows;
+  }
+
+  /** The code of `test.each()` with the `Examples`. */
+  private generateEach(functionName: string, rows: ExampleRow[]): string {
+    const lines = rows.map((row) => {
+      const properties = row.map(({ column, cell }) => {
+        const key = isIdentifier(column) ? column : JSON.stringify(column);
+        return `${key}: ${getCellExpression(cell)}`;
+      });
+      return `{${properties.join(', ')}}`;
+    });
+    return `${functionName}.each([\n  ${lines.join(',\n  ')}\n])`;
+  }
+
+  /** The parameters of a test with `Examples`. */
+  private getColumns(rows: ExampleRow[]): { name: string; code: string }[] {
+    return [...new Set(rows.flat().map(({ column }) => column))].map((name) => {
+      const variable = toVariableName(name);
+      const key = isIdentifier(name) ? name : JSON.stringify(name);
+      return { name, code: variable === name ? name : `${key}: ${variable}` };
+    });
+  }
+
+  /** The code of a test for a scenario that has none. */
+  private generateTest(scenario: Scenario, knownSteps: Step[]): string {
+    const rows = this.getRows(scenario);
+    // The file may only import `it`.
+    const isIt = !/\btest\s*[.(`]/.test(this.source) && /\bit\s*[.(`]/.test(this.source);
+    const functionName = isIt ? 'it' : 'test';
+    const each = rows.length > 0 ? this.generateEach(functionName, rows) : functionName;
+    const columns = this.getColumns(rows).map(({ code }) => code);
+    const parameters = columns.length > 0 ? `{ ${columns.join(', ')} }` : '';
+    const body = this.generateBody(scenario, knownSteps);
+    return `${each}(${JSON.stringify(scenario.name)}, async (${parameters}) => {\n${body}\n});`;
+  }
+
+  /** The changes of an existing test for the steps and examples that it doesn't have. */
+  private updateTest(
+    { scenario: ownScenario, call }: OwnTest,
+    scenario: Scenario,
+    steps: Step[],
+    knownSteps: Step[]
+  ): ISourceEdit[] {
+    const test = getFunction(call);
+    const rows = this.getRows(scenario);
+    if (!test) {
+      // `test.todo('title')` has no code yet. A reference to a function stays.
+      return call.arguments.length === 1
+        ? [
+            {
+              start: call.getStart(),
+              end: call.end,
+              text: this.generateTest(scenario, knownSteps).replace(/;$/, '')
+            }
+          ]
+        : [];
+    }
+
+    const edits: ISourceEdit[] = [];
+    let parameters: string | undefined;
+    if (rows.length > 0 && !hasSameExamples(ownScenario as Partial<ExampleStep>, rows)) {
+      const { expression } = call;
+      const text = this.generateEach(getTestFunctionName(call), rows);
+      edits.push({ start: expression.getStart(), end: expression.end, text });
+      parameters = getParameters(test, this.getColumns(rows));
+    }
+
+    const ownSteps = steps.filter(
+      (s) => isStep(s) && s.pos.start.pos >= test.body.pos && s.pos.start.pos < test.body.end
+    );
+    const body = this.generateBody(scenario, knownSteps, { scenario: ownScenario, test, steps: ownSteps });
+    return [
+      ...edits,
+      ...editFunction(this.source, test, {
+        parameters,
+        body: body === undefined ? undefined : `{${body}\n}`
+      })
+    ];
+  }
+
+  /**
+   * The code of the steps of a scenario.
+   * @param own the test that exists already. Its steps that the feature file doesn't have stay in their place.
+   * @returns the body, or nothing when the existing one needs no change.
+   */
+  private generateBody(scenario: Scenario, knownSteps: Step[]): string;
+  private generateBody(
+    scenario: Scenario,
+    knownSteps: Step[],
+    own: { scenario: Step; test: NonNullable<ReturnType<typeof getFunction>>; steps: Step[] }
+  ): string | undefined;
+  private generateBody(
+    scenario: Scenario,
+    knownSteps: Step[],
+    own?: { scenario: Step; test: NonNullable<ReturnType<typeof getFunction>>; steps: Step[] }
+  ): string | undefined {
+    const ownBody = own?.test.body;
+    const ownSteps = own?.steps.filter((s) => s.sourceCode) ?? [];
+    const { leadingCode, stepCodes } =
+      own && ownBody && ts.isBlock(ownBody)
+        ? getOwnCode(this.source, ownBody, own.scenario, ownSteps)
+        : { leadingCode: ownBody ? `await ${ownBody.getText()};` : '', stepCodes: [] };
+    // It can have the comments of an earlier call.
+    const ownLines = ownBody?.getText().split('\n') ?? [];
+
+    const unusedSteps = new Set(ownSteps.keys());
+    let lastKeyword: string | undefined;
+    let isChanged = false;
+    const parts = scenario.steps.flatMap(({ text, keyword: ownKeyword }): BodyPart[] => {
+      const criteria = normalizeStepText(text);
+      const isSame = (s: Step): boolean => normalizeStepText(s.value) === criteria;
+      const keyword = ['And ', 'But ', '* '].includes(ownKeyword) ? (lastKeyword ?? 'Given ') : ownKeyword;
+      lastKeyword = keyword;
+
+      const ownIndex = [...unusedSteps].find((i) => isSame(ownSteps[i]));
+      if (ownIndex !== undefined) {
+        unusedSteps.delete(ownIndex);
+        const isPending = ownSteps[ownIndex].isPending;
+        isChanged ||= !!isPending;
+        return [{ code: [stepCodes[ownIndex], ...(isPending ? TODO : [])].join('\n'), ownIndex }];
+      } else if (own?.steps.some(isSame)) {
+        // The same step again, or an assertion without a step comment, which is a step for `jbgen doc`.
+        return [];
+      }
+
+      const found = this.generateFoundStep(
+        `${keyword}${text}`,
+        knownSteps.find((s) => isSame(s) && (s.sourceCode?.statements?.length || !s.sourceCode?.comment)),
+        ownLines
+      );
+      isChanged ||= found !== '';
+      return [{ code: found ?? [`//@${keyword}${text}`, ...TODO].join('    \n') }];
+    });
+
+    const ownOrder = parts.flatMap(({ ownIndex }) => ownIndex ?? []);
+    isChanged ||= ownOrder.some((ownIndex, i) => i > 0 && ownIndex < ownOrder[i - 1]);
+    unusedSteps.forEach((ownIndex) => {
+      if (TEMPLATE.test(stepCodes[ownIndex])) {
+        isChanged = true;
+        return;
+      }
+      // Behind the step that was before it. The first one stays the first.
+      const previous = parts.findIndex((part) => ownIndex > 0 && part.ownIndex === ownIndex - 1);
+      parts.splice(previous + 1, 0, { code: stepCodes[ownIndex], ownIndex });
+    });
+
+    if (own && !isChanged) {
+      return undefined;
+    }
+    return [leadingCode, ...parts.map(({ code }) => code)].filter((code) => code !== '').join('\n');
+  }
+
+  /**
+   * The comment with the code of a step in another scenario.
+   * @param ownLines the lines of the test. The comment is empty when they have it already.
+   */
+  private generateFoundStep(step: string, source: Step | undefined, ownLines: string[]): string | undefined {
+    if (!source) {
+      return undefined;
+    }
+    const title = escapeComment(`FOUND: @${step}`);
+    if (ownLines.some((line) => line.replace(/^[\s*]+/, '').trimEnd() === title)) {
+      return '';
+    }
+    const { imports, exports, statements = [] } = source.sourceCode ?? {};
+    const comment = [
+      `*     FOUND: @${step}`,
+      `*     FROM: (Scenario)${source.parent} - [Step]${source.key} ${source.value}`,
+      `*     referenced: [${imports}]`,
+      `*     declared: [${exports}]`,
+      `* (remove this comments block with: /^\\s*?\\/\\*\\*\\n\\*\\s*?FOUND: @.+\\n(\\*.+\\n)+/g )`,
+      statements.map((a) => a.getFullText()).join('')
+    ].join('\n');
+    return `/**\n${escapeComment(comment)}\n*/`;
   }
 
   /**

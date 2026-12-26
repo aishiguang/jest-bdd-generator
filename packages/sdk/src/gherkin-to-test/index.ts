@@ -66,8 +66,17 @@ export class TestGenerator extends TestGeneratorFromSource {
     const steps = isBlank ? this.compileKnownStepsFromSource('') : this.compileKnownSteps(pathTestsInput);
     const gherkinSource = fs.readFileSync(pathGherkinInput).toString();
     const testingCode = this.generateJestFromGherkin(steps, gherkinSource, stepsOfOtherFiles);
-    return testingCode
-      ? prettier.format(testingCode, { parser: 'typescript', filepath: pathTestsInput })
-      : testingCode;
+    if (!testingCode) {
+      return testingCode;
+    }
+    try {
+      return await prettier.format(testingCode, { parser: 'typescript', filepath: pathTestsInput });
+    } catch (error) {
+      // Code with syntax errors can't be formatted. The command warns about them, and nothing gets lost.
+      if (this.transpiler?.syntaxErrors.length) {
+        return testingCode;
+      }
+      throw error;
+    }
   }
 }

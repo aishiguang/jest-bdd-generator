@@ -283,7 +283,8 @@ describe('Reports agree with Jest', () => {
       expect(readTests()).toEqual(first);
 
       //@And every example still has the result of Jest in the report
-      expect(getExceptions()).toEqual(KNOWN_EXCEPTIONS);
+      // The computed examples are replaced by the ones of the feature files, so there are no exceptions.
+      expect(getExceptions()).toEqual({});
     },
     TIMEOUT
   );

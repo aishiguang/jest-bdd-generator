@@ -14,6 +14,13 @@ Each cell is copied as JavaScript or JSON, so **text needs quotes**: `"hello"` i
 ## Adding New `Scenarios`
 If a `Scenario` is missing its implementation, the API will search for each step within the scenario, sequence the related statements, and generate the necessary test code.
 
+## What stays in your tests
+Only the tests of the scenarios are updated. Everything else in the file stays as it is: other tests, `beforeEach()`, variables, comments and nested `describe()` blocks.
+
+If you rename a step in the feature file, the code of the old step stays under its old comment, and the new step gets a TODO behind it. Move the code to the new step, and remove the old comment. Steps that you remove from the feature file stay in the tests too.
+
+The rows of `test.each()` come from the feature file. If they are different, they are replaced, also when they were computed, such as `rows.map(...)`.
+
 ## Code Invocation
 To generate tests programmatically, you can invoke the API as follows:
 ```ts
