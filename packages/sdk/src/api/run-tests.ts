@@ -14,7 +14,13 @@ import {
   matchTests
 } from '../path-rules';
 import { skipDividerLines } from '../divider-lines';
-import { getRealPath, setMatchedTests } from '../jest-execute/matched-tests';
+import {
+  getRealPath,
+  IFeatureScenario,
+  setFeatureScenarios,
+  setMatchedTests,
+  setTestsFiles
+} from '../jest-execute/matched-tests';
 
 /** Cucumber reads each path as a glob, where `[id].test.tsx` has another meaning. */
 function toGlob(fullPath: string): string {
@@ -36,6 +42,28 @@ function loadGherkinOfCucumber(): typeof import('@cucumber/gherkin') {
   const cucumberFolder = path.dirname(require.resolve('@cucumber/cucumber/api'));
   const streams = require.resolve('@cucumber/gherkin-streams', { paths: [cucumberFolder] });
   return require(require.resolve('@cucumber/gherkin', { paths: [path.dirname(streams)] }));
+}
+
+/** Reads the scenarios of the feature files, with their examples filled in. */
+function readScenarios(featureFiles: string[]): IFeatureScenario[] {
+  const gherkin = loadGherkinOfCucumber();
+  let id = 0;
+  const newId = (): string => String(id++);
+  return featureFiles.flatMap((file) => {
+    try {
+      const parser = new gherkin.Parser(
+        new gherkin.AstBuilder(newId),
+        new gherkin.GherkinClassicTokenMatcher()
+      );
+      const document = parser.parse(fs.readFileSync(file).toString());
+      return gherkin
+        .compile(document, file, newId)
+        .map(({ name, steps }) => ({ name, steps: steps.map(({ text }) => text) }));
+    } catch {
+      // Cucumber reads the file again, and reports the mistake.
+      return [];
+    }
+  });
 }
 
 /** The tests files to run for the features. The scenarios find their own tests file when they run. */
@@ -103,18 +131,12 @@ async function runTestsNow(options: IRunTestsOptions): Promise<boolean> {
   // load configuration from a particular file, and override a specific option
   const { runConfiguration } = await loadConfiguration();
 
-  // load the support code upfront
-  runConfiguration.support.requireModules = [
-    path.join(__dirname, `../jest-execute/jest-ts-register${path.extname(__filename)}`)
-  ];
-
   const features = createFeaturesTree(pathFeatureInput);
   const tests = createTestsTree(pathTestsInput);
 
   runConfiguration.sources.paths =
     features.files.length > 0 ? features.files.map((file) => toGlob(file.path)) : [pathFeatureInput];
   const testsFiles = findTests(features, tests);
-  runConfiguration.support.requirePaths = testsFiles.map(toGlob);
   const reportName = features.isFolder
     ? path.basename(tests.isFolder ? tests.givenFolder : tests.files[0].path)
     : path.basename(pathFeatureInput).replace(/\.feature$/, '');
@@ -144,25 +166,20 @@ async function runTestsNow(options: IRunTestsOptions): Promise<boolean> {
   const [delegateJest, registerDelegates] = ['delegate-jest', 'register-delegates'].map((name) =>
     path.join(__dirname, `../jest-execute/${name}${path.extname(__filename)}`)
   );
-  if (testsFiles.length > 0) {
-    runConfiguration.support.requirePaths.push(registerDelegates);
-  }
-  // `delegate-jest` collects the steps and examples of the tests files, so it also has to start again.
-  forgetModules([...testsFiles, delegateJest, registerDelegates]);
+  // Load the support code upfront. It reads the tests files.
+  setTestsFiles(testsFiles);
+  runConfiguration.support.requirePaths = testsFiles.length > 0 ? [toGlob(registerDelegates)] : [];
+  forgetModules([delegateJest, registerDelegates]);
 
   // Steps that are not implemented yet are pending in the report, but only failures fail the run.
   runConfiguration.runtime.strict = false;
 
-  // const { plan } = await loadSources(runConfiguration.sources);
-  // console.log(plan); return true;
-  const support = await loadSupport(runConfiguration);
-
-  // console.log(support); return true;
-  // run cucumber, using the support code we loaded already
-
   // Cucumber reads the feature files itself, and has no option for another parser.
   const undo = skipDividerLines(loadGherkinOfCucumber().GherkinClassicTokenMatcher.prototype);
   try {
+    setFeatureScenarios(readScenarios(features.files.map((file) => file.path)));
+    const support = await loadSupport(runConfiguration);
+    // run cucumber, using the support code we loaded already
     const { success } = await runCucumber({ ...runConfiguration, support });
     return success;
   } finally {

@@ -5,6 +5,34 @@ import type { IMatchedTests } from '../path-rules';
 /** The tests files of the features in the current run. Cucumber loads each tests file by itself, so they are shared here. */
 let current: { distances: Map<string, Map<string, number>>; others: Set<string> } | undefined;
 
+let testsFiles: string[] = [];
+
+/** A scenario of the feature files, or one of its examples, with the texts of its steps. */
+export interface IFeatureScenario {
+  name: string;
+  steps: string[];
+}
+
+let featureScenarios: IFeatureScenario[] = [];
+
+/** The scenarios of the current run. */
+export function getFeatureScenarios(): IFeatureScenario[] {
+  return featureScenarios;
+}
+
+export function setFeatureScenarios(scenarios: IFeatureScenario[]): void {
+  featureScenarios = scenarios;
+}
+
+/** The tests files of the current run. */
+export function getTestsFiles(): string[] {
+  return testsFiles;
+}
+
+export function setTestsFiles(files: string[]): void {
+  testsFiles = files;
+}
+
 /** Node.js loads a file by its real path. */
 export function getRealPath(file: string): string {
   const fullPath = path.resolve(file);

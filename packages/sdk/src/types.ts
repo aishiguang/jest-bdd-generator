@@ -85,6 +85,10 @@ export type IStep = {
      * The TypeScript statements inside the step.
      */
     statements?: ts.Statement[];
+    /**
+     * The step comment, when no code follows it.
+     */
+    comment?: string;
   };
 };
 

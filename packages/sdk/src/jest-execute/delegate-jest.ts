@@ -6,14 +6,18 @@ import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
 import * as path from 'path';
 import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
-import { getNameScore, getRealPath } from './matched-tests';
+import { getFeatureScenarios, getNameScore, getRealPath, IFeatureScenario } from './matched-tests';
 import { normalizeStepText } from '../step-text';
 import { Step, Result, ExampleStep, ExampleValue } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
 type StepContext = {
   jest: {
-    stepIndex: Record<string, number>;
+    /** The steps of the test, in the order of the steps in the feature file. */
+    stepsInOrder: (StepWithSanTitle | undefined)[];
+    stepTexts: string[];
+    /** How many steps have run. Cucumber skips the steps after one that did not pass. */
+    stepCount: number;
     exampleIndex?: number;
     parent: string;
     jestMappedResult?: AssertionResult;
@@ -32,6 +36,14 @@ type StepWithSanTitle = Step & {
   sanitizedTitle: string;
 };
 
+/** The patterns of a step for the examples of its own scenario. */
+type StepPatterns = {
+  step: StepWithSanTitle;
+  exact: RegExp;
+  /** Also matches the text values without their quotes. */
+  withMistakes: RegExp;
+};
+
 /** Characters with a meaning in Cucumber Expressions: optional text, alternatives, parameters and escapes. */
 const EXPRESSION_SYNTAX = /[\\/(){}]/g;
 
@@ -46,17 +58,9 @@ const TEXT_TYPE = 'exampleText';
  */
 const codePatterns = new Set<string>();
 
-/**
- * Patterns of the text values without their quotes. A cell without quotes is not text, so it never has a Jest result.
- * The step still has to match, for a message that explains the mistake.
- */
-const mistakePatterns = new Set<string>();
-
-function getTextPattern(): string {
+function getTextPattern(patterns: Set<string> = codePatterns): string {
   // The longest one first, because a value can be the start of another one.
-  return [QUOTED_TEXT, ...[...codePatterns, ...mistakePatterns].sort((x, y) => y.length - x.length)].join(
-    '|'
-  );
+  return [QUOTED_TEXT, ...[...patterns].sort((x, y) => y.length - x.length)].join('|');
 }
 
 /** The parameter types used in the step definitions, and what they match in the text of a step. */
@@ -71,12 +75,12 @@ function escapeExpression(text: string): string {
 }
 
 /** Builds the RegExp that matches the same steps as an expression from `sanitizeTitle`. */
-function expressionToRegExp(expression: string): RegExp {
+function expressionToRegExp(expression: string, textPattern: string = getTextPattern()): RegExp {
   const source = expression
     .split(PARAM_TYPES)
     .map((part) =>
       part === `{${TEXT_TYPE}}`
-        ? `(${getTextPattern()})`
+        ? `(${textPattern})`
         : (PARAM_PATTERNS[part] ??
           // The feature file can have the backslashes of version 0.3 too. See `normalizeStepText`.
           escapeRegExp(part.replace(/\\([\\/(){}])/g, '$1')).replace(/\/|\\[{}]/g, '\\\\?$&'))
@@ -136,6 +140,7 @@ export class DelegateJest {
   steps: StepWithSanTitle[] = [];
   cachedResult: Promise<AssertionResult[]> = Promise.resolve([]);
   jestMappedResult: Result[] = [];
+  private readonly patternsOfScenarios = new Map<string, StepPatterns[]>();
   /** Why Jest has no results, when it could not run the test file. */
   jestError?: string;
   constructor(filename: string) {
@@ -211,59 +216,86 @@ export class DelegateJest {
     return { cucumberStepKey, stepParams: stepParams.length > 0 ? stepParams : undefined };
   }
 
-  matchStepName(
-    jestStep: StepWithSanTitle,
-    pickleSteps: { text: string }[],
-    callback: (values: string[], idx: number) => boolean | void
-  ): void {
-    const regex = expressionToRegExp(jestStep.sanitizedTitle);
-    for (let i = 0; i < pickleSteps.length; i++) {
-      const pickleStep = pickleSteps[i];
-      const matchExp = pickleStep.text.match(regex);
-      if (matchExp) {
-        const [_fullText, ...values] = matchExp;
-        if (callback(values, i)) {
-          return;
-        }
-      }
+  /** The steps of a scenario, with patterns that know only its own examples. */
+  getStepPatterns(scenarioName: string): StepPatterns[] {
+    let patterns = this.patternsOfScenarios.get(scenarioName);
+    if (!patterns) {
+      const scenario = this.steps.find((s) => s.key === 'Scenario' && s.value === scenarioName);
+      const codes = new Set<string>();
+      const mistakes = new Set<string>();
+      scenario?.examples?.forEach((row, i) =>
+        Object.keys(row).forEach((column) => {
+          const value = row[column];
+          if (scenario.codeColumns?.[i]?.includes(column)) {
+            addCodePattern(codes, value);
+          } else if (typeof value === 'string') {
+            // A cell without quotes is not text, so it never has a Jest result. A message explains the mistake.
+            mistakes.add(escapeRegExp(value));
+          }
+        })
+      );
+      const textPattern = getTextPattern(codes);
+      const mistakesPattern = getTextPattern(new Set([...codes, ...mistakes]));
+      patterns = this.steps
+        .filter((step) => isDefinableStep(step) && step.parent === scenarioName)
+        .map((step) => {
+          const { cucumberStepKey } = this.sanitizeTitle(step.value, scenario?.examples);
+          return {
+            step,
+            exact: expressionToRegExp(cucumberStepKey, textPattern),
+            withMistakes: expressionToRegExp(cucumberStepKey, mistakesPattern)
+          };
+        });
+      this.patternsOfScenarios.set(scenarioName, patterns);
     }
+    return patterns;
   }
 
-  dedupeStepName(
-    dedupe: { text: string; step: StepWithSanTitle }[]
-  ): { text: string; step: StepWithSanTitle }[] {
-    const paramSteps = [...dedupe.filter((v) => v.step.stepParams)];
-    paramSteps.forEach(({ step }) => {
-      this.matchStepName(step, dedupe, (values, idx) => {
-        dedupe[idx].step.sanitizedTitle = step.sanitizedTitle;
-        dedupe[idx].step.stepParams = dedupe[idx].step.stepParams ?? new Array(step.stepParams?.length);
-      });
+  /** Finds the step of the test for each step of a scenario in the feature file, and the values of its example. */
+  matchSteps(
+    scenarioName: string,
+    stepTexts: string[]
+  ): { stepsInOrder: (StepWithSanTitle | undefined)[]; values: Record<string, string> } {
+    const stepsInOrder = stepTexts.map((): StepWithSanTitle | undefined => undefined);
+    const values: Record<string, string> = {};
+    const patterns = this.getStepPatterns(scenarioName);
+    // The best matches first. The last one is for values of another type than in the tests.
+    const getRegExps: ((pattern: StepPatterns) => RegExp)[] = [
+      ({ exact }) => exact,
+      ({ withMistakes }) => withMistakes,
+      ({ step }) => expressionToRegExp(step.sanitizedTitle)
+    ];
+    getRegExps.forEach((getRegExp) => {
+      patterns
+        .filter(({ step }) => !stepsInOrder.includes(step))
+        .forEach((pattern) => {
+          if (!stepsInOrder.includes(undefined)) {
+            return;
+          }
+          const regExp = getRegExp(pattern);
+          const index = stepTexts.findIndex((text, i) => !stepsInOrder[i] && regExp.test(text));
+          if (index === -1) {
+            return;
+          }
+          stepsInOrder[index] = pattern.step;
+          const [, ...params] = stepTexts[index].match(regExp) ?? [];
+          pattern.step.stepParams?.forEach((key, i) => {
+            values[key] = params[i];
+          });
+        });
     });
-    return dedupe.filter(
-      (v, i) => i === dedupe.findIndex((predicate) => predicate.step.sanitizedTitle === v.step.sanitizedTitle)
-    );
+    return { stepsInOrder, values };
   }
 
   /** Collects the steps of one test file. `registerDelegates` runs it and hands the steps to Cucumber. */
-  delegateTo(steps: StepWithSanTitle[]): void {
+  delegateTo(transpiledSteps: Step[]): void {
+    const steps = transpiledSteps.map((step) => ({ ...step, sanitizedTitle: '' }));
     this.steps = steps;
     const scenarios = steps.filter((step) => step.key === 'Scenario');
     scenarios.forEach(({ examples, codeColumns }) =>
-      examples?.forEach((row, i) => {
-        Object.keys(row).forEach((column) => {
-          const value = row[column];
-          if (typeof value === 'string' && !codeColumns?.[i]?.includes(column)) {
-            mistakePatterns.add(escapeRegExp(value));
-          }
-        });
-        codeColumns?.[i]?.forEach((column) => {
-          codePatterns.add(getCodePattern(String(row[column])));
-          if (row[column] === 'undefined') {
-            // An empty cell.
-            codePatterns.add('');
-          }
-        });
-      })
+      examples?.forEach((row, i) =>
+        codeColumns?.[i]?.forEach((column) => addCodePattern(codePatterns, row[column]))
+      )
     );
 
     steps.filter(isDefinableStep).forEach((step) => {
@@ -292,26 +324,8 @@ export class DelegateJest {
     const { steps } = this;
     const jestScenario = steps.find((step) => step.key === 'Scenario' && step.value === pickle.name);
 
-    const examplesScenario: Record<string, string> = {};
-    const pickleSteps = [...pickle.steps];
-    const relatedSteps = steps.filter((s) => s.parent === pickle.name);
-    relatedSteps.forEach((jestStep) => {
-      const keys = jestStep.stepParams;
-      if (!keys) {
-        return;
-      }
-
-      this.matchStepName(jestStep, pickleSteps, (values, idx) => {
-        values.forEach((v, i) => {
-          if (keys[i]) {
-            examplesScenario[keys[i]] = v;
-          }
-        });
-
-        pickleSteps.splice(idx, 1);
-        return true;
-      });
-    });
+    const stepTexts = pickle.steps.map(({ text }) => text);
+    const { stepsInOrder, values: examplesScenario } = this.matchSteps(pickle.name, stepTexts);
     const exampleIndex = jestScenario?.examples?.findIndex((v, row) => {
       for (const k in examplesScenario) {
         if (!isSameValue(examplesScenario[k], v[k], jestScenario.codeColumns?.[row]?.includes(k))) {
@@ -333,7 +347,9 @@ export class DelegateJest {
     const result = await this.cachedResult;
     const arrJestMappedResult = result.filter((r) => r.title === pickle.name);
     return {
-      stepIndex: {},
+      stepsInOrder,
+      stepTexts,
+      stepCount: 0,
       exampleIndex,
       parent: pickle.name,
       jestMappedResult:
@@ -353,25 +369,18 @@ export class DelegateJest {
       .some((step) => failureMessages.some((msg) => this.traceErrorFromMessage(msg, step) === 'failed'));
   }
 
-  registerStepDefinition(step: StepWithSanTitle): void {
+  /** @param pattern - a RegExp to use instead of the title of the step. */
+  registerStepDefinition(step: StepWithSanTitle, pattern?: RegExp): void {
     type ICallback = Parameters<typeof fnStepDefinition>[2];
     const keyword = step.key as 'Given' | 'When' | 'Then';
     const fnStepDefinition: typeof cucumber.defineStep<StepContext> = cucumber[keyword];
     const cucumberStepKey = step.sanitizedTitle;
 
     const callback: ICallback = async function (...args) {
-      // console.log('=====call=====', step.key, cucumberStepKey)
-
-      this.jest.stepIndex[cucumberStepKey] = (this.jest.stepIndex[cucumberStepKey] ?? -1) + 1;
+      const stepIndex = this.jest.stepCount++;
       const { delegate, jestMappedResult, cellWithoutQuotes, hasTests, parent } = this.jest;
       if (!hasTests) {
         throw new Error(`The tests of this feature do not have the scenario "${parent}".`);
-      }
-      const stepInScenario = delegate.steps.filter((s) => {
-        return s.parent === this.jest?.parent && s.sanitizedTitle === cucumberStepKey;
-      })[this.jest.stepIndex[cucumberStepKey]] as StepWithSanTitle | undefined;
-      if (!stepInScenario) {
-        throw new Error(`The test of this scenario does not have the step "${keyword} ${step.value}".`);
       }
 
       if (delegate.jestError) {
@@ -381,6 +390,11 @@ export class DelegateJest {
         throw new Error(
           `${cell} of the feature file has no quotes, but the tests have the text ${JSON.stringify(cellWithoutQuotes)}. ${CELL_RULE}`
         );
+      }
+      const stepInScenario = this.jest.stepsInOrder[stepIndex];
+      if (!stepInScenario) {
+        const text = this.jest.stepTexts[stepIndex];
+        throw new Error(`The test of this scenario does not have the step "${keyword} ${text}".`);
       } else if (!jestMappedResult) {
         throw new Error(
           'Jest has no result for this scenario. Check that its title and examples are the same in the tests.'
@@ -412,16 +426,30 @@ export class DelegateJest {
       }
     };
 
-    if (step.stepParams) {
-      Object.defineProperty(callback, 'length', {
-        value: step.stepParams.length
-      });
-    }
-    // console.log('=====regi=====', step.key, cucumberStepKey)
+    // Cucumber compares the number of parameters, and the callback has only `...args`.
+    const numberOfParams = (pattern ? countGroups(pattern) : step.stepParams?.length) ?? 0;
+    Object.defineProperty(callback, 'length', { value: numberOfParams });
 
     // A Cucumber Expression can't have the optional backslashes.
     const hasOptionalBackslash = /\\[/{}]/.test(cucumberStepKey);
-    fnStepDefinition(hasOptionalBackslash ? expressionToRegExp(cucumberStepKey) : cucumberStepKey, callback);
+    fnStepDefinition(
+      pattern ?? (hasOptionalBackslash ? expressionToRegExp(cucumberStepKey) : cucumberStepKey),
+      callback
+    );
+  }
+}
+
+/** The number of values that a pattern captures. */
+function countGroups(pattern: RegExp): number {
+  return (new RegExp(`${pattern.source}|`).exec('')?.length ?? 1) - 1;
+}
+
+/** Adds the pattern of source code in the examples. */
+function addCodePattern(patterns: Set<string>, code: ExampleValue | undefined): void {
+  patterns.add(getCodePattern(String(code)));
+  if (code === 'undefined') {
+    // An empty cell.
+    patterns.add('');
   }
 }
 
@@ -451,6 +479,61 @@ function unifyParamTypes(steps: StepWithSanTitle[]): void {
       });
     }
   });
+}
+
+/**
+ * Registers each step once. Cucumber rejects a step that two definitions match, such as `a card is <state> to <person>`
+ * and `a card is addressed to <person>`. Any of them can handle the step, because the scenario knows its own steps, so
+ * only the first one matches it.
+ */
+function registerSteps(delegates: DelegateJest[], scenarios: IFeatureScenario[]): void {
+  const uniqueSteps = new Map<string, StepWithSanTitle>();
+  delegates
+    .flatMap((delegate) => delegate.steps)
+    .filter(isDefinableStep)
+    .forEach((step) => {
+      if (!uniqueSteps.has(step.sanitizedTitle)) {
+        uniqueSteps.set(step.sanitizedTitle, step);
+      }
+    });
+  const definitions = [...uniqueSteps.values()].map((step) => ({
+    step,
+    regExp: expressionToRegExp(step.sanitizedTitle),
+    excluded: [] as string[]
+  }));
+
+  const [registrar] = delegates;
+  const checked = new Set<string>();
+  scenarios.forEach(({ name, steps }) =>
+    steps.forEach((text) => {
+      if (checked.has(text)) {
+        return;
+      }
+      const [first, ...others] = definitions.filter(({ regExp }) => regExp.test(text));
+      others.forEach(({ excluded }) => excluded.push(text));
+      if (first) {
+        checked.add(text);
+        return;
+      }
+      // A text without quotes gets its own definition, for a message that explains the mistake.
+      const mistake = delegates
+        .flatMap((delegate) => delegate.getStepPatterns(name))
+        .find(({ withMistakes }) => withMistakes.test(text));
+      if (mistake) {
+        checked.add(text);
+        registrar.registerStepDefinition(mistake.step, new RegExp(`^${escapeRegExp(text)}$`));
+      }
+    })
+  );
+
+  definitions.forEach(({ step, regExp, excluded }) =>
+    registrar.registerStepDefinition(
+      step,
+      excluded.length > 0
+        ? new RegExp(`^(?!(?:${excluded.map(escapeRegExp).join('|')})$)${regExp.source.slice(1)}`)
+        : undefined
+    )
+  );
 }
 
 /** Runs all the test files in one Jest, which limits how many of them run at the same time. */
@@ -501,20 +584,16 @@ export function registerDelegates(): void {
     this.jest.hasTests = best.score > 0;
   });
 
-  const definitions = delegates
-    .flatMap((delegate) => delegate.steps)
-    .filter(isDefinableStep)
-    .map((step) => ({ text: step.value, step }));
-  unifyParamTypes(definitions.map(({ step }) => step));
-  if (definitions.some(({ step }) => step.sanitizedTitle.includes(`{${TEXT_TYPE}}`))) {
+  const steps = delegates.flatMap((delegate) => delegate.steps).filter(isDefinableStep);
+  unifyParamTypes(steps);
+  if (steps.some((step) => step.sanitizedTitle.includes(`{${TEXT_TYPE}}`))) {
     cucumber.defineParameterType({
       name: TEXT_TYPE,
       regexp: new RegExp(getTextPattern()),
       useForSnippets: false
     });
   }
-  const [registrar] = delegates;
-  registrar.dedupeStepName(definitions).forEach(({ step }) => registrar.registerStepDefinition(step));
+  registerSteps(delegates, getFeatureScenarios());
 }
 
 function errorBuilder(msg: string): Error {

@@ -507,14 +507,12 @@ export class Transpile {
   getComments(block: ts.Block, _lastItem?: Step): Transpile['output'] {
     const ret: Transpile['output'] = [];
     let lastItem = _lastItem;
-    block.statements.forEach((fnHandler) => {
-      const commentRange = ts.getLeadingCommentRanges(this.input, fnHandler.getFullStart());
-
-      commentRange?.forEach((range) => {
+    const addSteps = (commentsPos: number, end: number, hasCode: boolean): void => {
+      ts.getLeadingCommentRanges(this.input, commentsPos)?.forEach((range) => {
         const strComment = this.input.substring(range.pos, range.end);
-        const keywords = strComment?.match(/^\s*?\/\/\s*?@(When|Then|Given|And|But|\*) (.+[^\s])\s*?$/);
+        const keywords = strComment.match(/^\s*?\/\/\s*?@(When|Then|Given|And|But|\*) (.+[^\s])\s*?$/);
         if (!keywords) {
-          return strComment;
+          return;
         }
 
         const keyword = keywords[1];
@@ -527,17 +525,20 @@ export class Transpile {
           value: normalizeStepText(keywords[2]),
           pos: {
             start: this.parsePosition(range.pos),
-            end: this.parsePosition(fnHandler.end)
+            end: this.parsePosition(end)
           },
           sourceCode: {
             fullText: '',
             imports: [],
             exports: [],
-            statements: []
+            statements: [],
+            comment: hasCode ? undefined : strComment
           }
         });
-        return strComment;
       });
+    };
+    block.statements.forEach((fnHandler) => {
+      addSteps(fnHandler.getFullStart(), fnHandler.end, true);
 
       lastItem = ret[ret.length - 1] ?? lastItem;
       if (lastItem) {
@@ -562,9 +563,13 @@ export class Transpile {
         }
       }
       if (ts.isIfStatement(fnHandler) && ts.isBlock(fnHandler.thenStatement)) {
-        ret.push(...this.getComments(fnHandler.thenStatement, lastItem));
+        // The code before the first comment of the block already belongs to the last step, as a part of the `if`.
+        const context = lastItem && { ...lastItem, sourceCode: undefined };
+        ret.push(...this.getComments(fnHandler.thenStatement, context));
       }
     });
+    // The comments after the last statement have no code.
+    addSteps(block.statements.length > 0 ? block.statements.end : block.getStart() + 1, block.end, false);
     return ret.flat();
   }
 

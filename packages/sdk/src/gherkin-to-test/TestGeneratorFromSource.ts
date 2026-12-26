@@ -46,6 +46,16 @@ function toVariableName(column: string): string {
   return isReserved ? `_${name}` : name;
 }
 
+/** Whether a statement is a part of one of the others, such as the code in an `if` block. */
+function isPartOf(statement: ts.Node, others: Set<ts.Node>): boolean {
+  for (let node = statement.parent as ts.Node | undefined; node; node = node.parent as ts.Node | undefined) {
+    if (others.has(node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Makes code safe to be placed inside of a block comment. */
 function escapeComment(code: string): string {
   return code.replace(/\*\//g, '*\\/');
@@ -146,6 +156,7 @@ export class TestGeneratorFromSource {
     const statements = missingScenarios
       .map((p) => {
         let lastKeyword: string | undefined;
+        const usedStatements = new Set<ts.Node>();
         const sourceSteps = p.scenario?.steps
           .map((pStep) => {
             const criteria = normalizeStepText(pStep.text);
@@ -158,12 +169,17 @@ export class TestGeneratorFromSource {
               (s) => normalizeStepText(s.value) === criteria && s.parent === p.scenario?.name
             ); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (source?.sourceCode) {
-              return [
-                // `//@${source.key} ${source.value}`,
-                // `  // import [${source.sourceCode?.imports}]`,
-                // `  // export [${source.sourceCode?.exports}]`,
-                `  ${(source.sourceCode.statements?.map((a) => a.getFullText()) ?? []).join('')}`
-              ].join('');
+              const { statements: ownStatements = [], comment } = source.sourceCode;
+              const newStatements = ownStatements.filter((a) => !isPartOf(a, usedStatements));
+              newStatements.forEach((a) => usedStatements.add(a));
+              return comment
+                ? `  ${comment}`
+                : [
+                    // `//@${source.key} ${source.value}`,
+                    // `  // import [${source.sourceCode?.imports}]`,
+                    // `  // export [${source.sourceCode?.exports}]`,
+                    `  ${newStatements.map((a) => a.getFullText()).join('')}`
+                  ].join('');
             }
 
             const sourceInOtherScenario = knownSteps.find((s) => normalizeStepText(s.value) === criteria); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
