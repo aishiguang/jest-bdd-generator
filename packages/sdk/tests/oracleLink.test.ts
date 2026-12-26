@@ -39,7 +39,10 @@ function type(field: Element, value: string) {
 function click(element: Element | undefined | null) {
   expect(element).toBeTruthy();
   act(() => {
-    element!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    // Unlike browsers, jsdom follows an `<a>` without `href`, which removes the link of the page.
+    event.preventDefault();
+    element!.dispatchEvent(event);
   });
 }
 
@@ -71,14 +74,8 @@ describe('shared link of the TestOracle page', () => {
     element?.remove();
   }
 
-  function open(link?: string, props: Record<string, unknown> = {}, isStrict = false) {
-    close();
-    if (link !== undefined) {
-      window.history.replaceState(null, '', `#${link}`);
-    }
-    element = document.body.appendChild(document.createElement('div'));
-    root = createRoot(element);
-    const page = React.createElement(TestOracle, {
+  function getPage(props: Record<string, unknown> = {}) {
+    return React.createElement(TestOracle, {
       defaultRows: [{ num: 1 }, { num: 2 }],
       defaultCols: [{ method: 'ceil' }, { method: 'floor' }],
       colSelections: { num: 0, method: ['ceil', 'floor', 'round'], date: new Date(), text: '', flag: true },
@@ -88,6 +85,16 @@ describe('shared link of the TestOracle page', () => {
       },
       ...props
     });
+  }
+
+  function open(link?: string, props: Record<string, unknown> = {}, isStrict = false) {
+    close();
+    if (link !== undefined) {
+      window.history.replaceState(null, '', `#${link}`);
+    }
+    element = document.body.appendChild(document.createElement('div'));
+    root = createRoot(element);
+    const page = getPage(props);
     act(() => root!.render(isStrict ? React.createElement(React.StrictMode, null, page) : page));
   }
 
@@ -254,7 +261,7 @@ describe('shared link of the TestOracle page', () => {
   ])('a link that an app has encoded', ({ change }) => {
     //@Given a link where an app has <change>
     // The first one of many links that has all the characters.
-    const notes = Array.from({ length: 500 }, (_, i) => `note ${i}`);
+    const notes = Array.from({ length: 500 }, (_, i) => `note ${i}${'x'.repeat(i % 7)}`);
     const note = notes.find((text) =>
       /(?=.*\+)(?=.*\/).*=/.test(createLink([{}], [{ num: 5, note: text }]))
     )!;
@@ -433,5 +440,52 @@ describe('shared link of the TestOracle page', () => {
 
     //@Then the page has the table of the link and not the default one
     expect(getRows()).toEqual(SENT_ROWS);
+  });
+
+  test('the page around the table renders again', async () => {
+    //@Given a page with an edited row, whose default rows are a new array each time
+    open();
+    click(getHead('1'));
+    type(element.querySelector('input[name="num"]')!, '7');
+
+    //@When the page renders again, and a link to a part of the page is clicked
+    act(() => root!.render(getPage()));
+    await wait(() => {
+      window.location.hash = 'details';
+    });
+    act(() => root!.render(getPage()));
+
+    //@Then the table still has the edited row, and people can go on editing it
+    expect(getRows()).toEqual(['7', '2']);
+    type(element.querySelector('input[name="num"]')!, '8');
+    click(getButton('InsertAfter'));
+    expect(getRows()).toEqual(['8', '-empty-', '2']);
+    expect(readLink()[1].map(({ expression }) => expression)).toEqual([{ num: 8 }, {}, { num: 2 }]);
+  });
+
+  test('default rows that arrive later', () => {
+    //@Given a page whose default rows are empty while they are downloaded
+    open(undefined, { defaultRows: [] });
+
+    //@When the default rows arrive
+    act(() => root!.render(getPage()));
+
+    //@Then the page has them
+    expect(getRows()).toEqual(DEFAULT_ROWS);
+  });
+
+  test('typing a negative number', () => {
+    //@Given a page with a column of numbers
+    open();
+    click(getHead('1'));
+    const field = element.querySelector<HTMLInputElement>('input[name="num"]')!;
+    type(field, '');
+
+    //@When typing -1.5 one character after the other
+    [...'-1.5'].forEach((character) => type(field, `${field.value}${character}`));
+
+    //@Then the value is -1.5
+    expect(field.value).toBe('-1.5');
+    expect(readLink()[1][0]).toEqual({ expression: { num: -1.5 } });
   });
 });
