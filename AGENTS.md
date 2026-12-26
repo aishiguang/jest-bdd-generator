@@ -15,5 +15,5 @@ Everything that a command does is a function of the SDK, in [`packages/sdk/src/a
 
 ## Order of work
 1. Describe the behavior in a `packages/sdk/docs/features/*.feature` file.
-2. Write the Jest tests in `packages/sdk/tests`, with the same steps as `//@Given`, `//@When`, `//@Then` and `//@And` comments.
+2. Write the Jest tests in `packages/sdk/tests`, with the same steps as `//@Given`, `//@When`, `//@Then` and `//@And` comments. When a change is about how a report finds its steps, also add a feature and its tests to `packages/sdk/tests/samples`, where `reportAgreesWithJest.test.ts` compares the report with Jest.
 3. Implement it.
