@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, test, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import * as pako from 'pako';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -487,5 +487,40 @@ describe('shared link of the TestOracle page', () => {
     //@Then the value is -1.5
     expect(field.value).toBe('-1.5');
     expect(readLink()[1][0]).toEqual({ expression: { num: -1.5 } });
+  });
+
+  test('a website that is rendered on a server', () => {
+    //@Given a server and a browser that load the parts of the page in another order
+    const renderPage = (otherParts: string[]): string[] => {
+      let html = '';
+      jest.isolateModules(() => {
+        const styled = require('styled-components').default;
+        otherParts.forEach(
+          (tag) => styled(tag)`
+            color: red;
+          `
+        );
+        const { createElement } = require('react');
+        const { TestOracle: Page } = require('jest-bdd-generator/UI/TestOracle');
+        (globalThis as any).TextEncoder ??= require('node:util').TextEncoder;
+        html = require('react-dom/server').renderToString(
+          createElement(Page, {
+            defaultCols: [],
+            defaultRows: [],
+            colSelections: {},
+            execute: async () => ''
+          })
+        );
+      });
+      return html.match(/class="[^"]*"/g) ?? [];
+    };
+
+    //@When both render the page
+    const server = renderPage(['p', 'section', 'div', 'article', 'span', 'label', 'div']);
+    const browser = renderPage([]);
+
+    //@Then the elements have the same class names, so the page that a link opens has its styles
+    expect(server.length).toBeGreaterThan(3);
+    expect(browser).toEqual(server);
   });
 });
