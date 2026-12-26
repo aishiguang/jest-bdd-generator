@@ -165,9 +165,9 @@ Scenario: React tests keep their ending
     Then the output is <file> in that folder
     And its JSX is still valid
 Examples:
-    | command        | file              |
-    | "gen-test"     | "button.test.tsx" |
-    | "gen-comments" | "button.test.tsx" |
+    | command          | file              |
+    | "jbgen test"     | "button.test.tsx" |
+    | "jbgen comments" | "button.test.tsx" |
 
 Scenario: gen-test reuses the steps of all the tests files
     Given the feature file math.feature with the scenarios round, floor and ceil

@@ -118,7 +118,7 @@ Scenario: identifier that the tests do not have
     Given a feature file with an identifier in its examples
     When calling jbgen test without a definition in the tests
     Then a warning names the identifier and how to write it as text
-    When calling gen-test with a definition in the tests
+    When calling jbgen test with a definition in the tests
     Then there is no warning
 
 Scenario: help explains the cells of the examples
@@ -146,7 +146,7 @@ Examples:
 
 Scenario: step text that ends a comment
     Given a step with "*/" that another scenario already implements
-    When calling gen-test
+    When calling jbgen test
     Then the generated tests are valid
 
 Scenario: feature file without a Feature

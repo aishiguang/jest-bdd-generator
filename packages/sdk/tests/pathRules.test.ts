@@ -536,8 +536,8 @@ describe('path rules for features and tests', () => {
   );
 
   test.each([
-    { command: 'gen-test', file: 'button.test.tsx' },
-    { command: 'gen-comments', file: 'button.test.tsx' }
+    { command: 'jbgen test', file: 'button.test.tsx' },
+    { command: 'jbgen comments', file: 'button.test.tsx' }
   ])(
     'React tests keep their ending',
     async ({ command, file }) => {
@@ -547,8 +547,9 @@ describe('path rules for features and tests', () => {
 
       //@When calling <command> with an output folder
       const { status, output } = run(
-        command,
-        command === 'gen-test'
+        'jbgen',
+        command.split(' ')[1],
+        command === 'jbgen test'
           ? 'pathGherkinInput=./docs/features/button.feature'
           : 'pathTestsInput=./tests/button.test.tsx',
         'pathOutput=./out/'

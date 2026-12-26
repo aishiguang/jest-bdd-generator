@@ -395,9 +395,9 @@ describe('commands do not crash on unusual input', () => {
       expect(warnings[0]).toContain('hello');
       expect(warnings[0]).toContain('"hello"');
 
-      //@When calling gen-test with a definition in the tests
+      //@When calling jbgen test with a definition in the tests
       write('tests/math.test.ts', getTests(ADD_TEST, `const hello = 1;`));
-      const defined = run('gen-test', 'pathGherkinInput=./docs/features/math.feature');
+      const defined = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
 
       //@Then there is no warning
       expect(defined.output).not.toContain('Warning');
@@ -458,8 +458,8 @@ describe('commands do not crash on unusual input', () => {
       write('docs/features/math.feature', 'Feature: math\n\nScenario: new\n  Given a */ b\n');
       write('tests/math.test.ts', getTests(ADD_TEST.replace('a number', 'a */ b')));
 
-      //@When calling gen-test
-      const { status, output } = run('gen-test', 'pathGherkinInput=./docs/features/math.feature');
+      //@When calling jbgen test
+      const { status, output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
       expect(status).toBe(0);
 
       //@Then the generated tests are valid
