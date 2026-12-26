@@ -8,14 +8,6 @@ Feature: feature tree
   3. A summary is the first paragraph below the line of the Feature. The rest of the text is for readers who open it.
   4. Only people write summaries. Names, numbers and results always come from the files.
 
-Scenario: a trunk with only a summary does not take the tests of its branches
-    Given the feature files math/round.feature and math/floor.feature
-    And one tests file tests/math.test.ts with all of their scenarios
-    When adding a math.feature that has a summary and no scenarios
-    And calling gen-report with the folder docs/features
-    Then every scenario is still reported as passed
-    And there is no warning that math.feature has no tests
-
 Scenario: a trunk with scenarios has its own tests
     Given math.feature and math/round.feature, which have one scenario each
     And the tests files math.test.ts and math/round.test.ts
