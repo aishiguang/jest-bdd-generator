@@ -5,23 +5,35 @@ title: One feature file, many teams
 
 # One feature file, many teams
 
-*How TikTok's i18n SDK shared its test cases, and how to do the same with version 1.0.*
+*The teams around TikTok's i18n SDK tested four languages of code with the same feature files.*
 
-## The story
+## Who they are
 
-TikTok's i18n SDK had a JavaScript version with Jest tests, and Python, Java and Objective-C teams who tested theirs. The example tables for all of them came from the operation team. They wrote feature files, and the feature file was how the test cases were handed over:
+- **The operation team** writes the test cases, as tables of examples.
+- **The JavaScript developer** builds the i18n SDK, and tests it with Jest.
+- **The Python, Java and Objective-C teams** follow the same test cases, and update their own tests.
 
-1. The JavaScript developer hosted a [Test Oracle](../testOracle.md) page, which ran the SDK for a whole table of inputs at once.
-2. The operation team built their example tables on this page.
-3. They shared the link of the page with each other, and checked each other's tables. The table is part of the link, which is why the page keeps it in the URL hash.
-4. They wrote the feature files with these tables, and sent them to the developers as the new checkpoints. By then, the files were fully reviewed.
-5. The JavaScript developer updated the Jest tests from the feature files, with the API of this project. The Python, Java and Objective-C teams followed the same feature files, and each had its own way to update its tests.
+They all need the same list of cases. When the operation team has new ones, everybody has to get them.
 
-There was a gap in this setup. The tables were filled with the output of the page, and that output was trusted to be accurate, although it might not be. The developer had to maintain it together with the page. The same page also helped with this: it was a window to try many inputs in one batch, and to see whether the SDK was working and the results were right.
+## What they do
 
-## Do the same with 1.0
+1. **The operation team fills in a table.** They open a [Test Oracle](../testOracle.md) page that the JavaScript developer hosts for them, enter their inputs, and get the results of the SDK for all of them in one batch.
+2. **They check each other's tables.** The results come from the SDK, so they may be wrong. Whoever made a table sends the link of the page to a colleague, who opens the same table and checks it.
+3. **They send the feature file.** The checked table goes into a feature file, and the file goes to the developers as the new checkpoints.
+4. **The JavaScript developer updates the Jest tests.** The feature file has been reviewed before it arrives, so the developer updates the tests from it with the API of `jest-bdd-generator`.
+5. **The other teams update theirs.** They take the same feature file, and each team has its own way to bring it into its tests.
 
-The rest of this page is a small example that you can copy. It is not the code of TikTok's SDK. The function to test returns the plural form of a number:
+The JavaScript developer also uses the page alone, to try many inputs at once and see whether the SDK works properly.
+
+## What they get
+
+- The operation team decides what is tested, in a file that they write themselves.
+- The developers receive test cases that somebody has already checked.
+- The JavaScript, Python, Java and Objective-C tests all follow the same cases.
+
+## Try it in your team
+
+You can work in the same way with version 1.0. The example below is a small one to copy, and not the code of TikTok's SDK. Your function returns the plural form of a number:
 
 ```ts title="./src/plural.ts"
 export function getPluralForm(locale: string, num: number): string {
@@ -29,9 +41,9 @@ export function getPluralForm(locale: string, num: number): string {
 }
 ```
 
-### 1. Host a page for the tables
+### 1. Give your colleagues a page to fill in
 
-Give the page your function, the rows and the columns to start with:
+Put your function on a page, with some rows and columns to start with:
 
 ```tsx title="./src/PluralOracle.tsx"
 import React from 'react';
@@ -55,15 +67,15 @@ export function PluralOracle() {
 
 The page needs `react`, `react-dom`, `styled-components` and `pako` in your project. To see one that is running, open the [plural rules demo](/demos/oracleIntl).
 
-### 2. Review the table by its link
+### 2. Check each other's tables
 
-Every change on the page is in its link at once. Whoever opens the link gets the same rows and columns, and nothing is stored on a server. The link has only the inputs, so the reviewer clicks **run** and checks the results.
+Fill in the table, copy the link from the address bar, and send it to a colleague. Your colleague opens the link, sees the same rows and columns, clicks **run**, and reads the results. If a row has to change, they change it and send you their link back.
 
-:::warning The results are what your code does, not what is right
-The page runs your own function. If the function has a mistake, the table has it too, and a test that is made from this table passes. This is what the review is for: somebody who knows the language has to read the results.
+:::warning Read the results before you send them
+The page shows what your function returns, and that may be wrong. A test that you make from a wrong table passes. Ask somebody who knows the language to read each result.
 :::
 
-### 3. Write the feature file
+### 3. Send the feature file
 
 Click **copy**, and paste the table under `Examples:`. Add the `|` at the start and the end of each line:
 
@@ -82,11 +94,11 @@ Examples:
 | 2   | "other" | "few"  | "two"  |
 ```
 
-If teams with other languages read the same file, keep every cell a JSON value, such as `5`, `"few"` or `true`. In this project, cells can also be [other JavaScript expressions](../exampleCells.md), but another language can't read those. The quotes are part of the cell, so the other teams have to read each cell as JSON too.
+If you send the file to teams with other programming languages too, write only JSON values in the cells, such as `5`, `"few"` or `true`, and tell them to read each cell as JSON. [Other JavaScript expressions](../exampleCells.md) work in your Jest tests, but not in theirs.
 
 ### 4. Write the Jest tests once
 
-Each step of the feature file is a comment in the test, in front of its code:
+When you get the first file, write its steps as comments in your test, each in front of its code:
 
 ```ts title="./tests/plural.test.ts"
 import { describe, test, expect } from '@jest/globals';
@@ -116,11 +128,11 @@ describe('Plural forms', () => {
 npx jbgen report
 ```
 
-The report shows the feature file with the result of each row, so people who don't read the code can read it too.
+Send the report to the people who wrote the file. They see their own sentences, with the result of each row.
 
 ### 5. Update the tests when a new file arrives
 
-Now the feature file comes back with two more rows:
+Your colleagues send you the file again, with two more rows:
 
 ```gherkin title="./docs/features/plural.feature"
 Feature: Plural forms
@@ -139,7 +151,7 @@ Examples:
 | 5   | "other" | "many" | "few"  |
 ```
 
-A short script updates the tests of all the feature files:
+Run a short script to update the tests of all your feature files:
 
 ```js title="./scripts/update-tests.mjs"
 import { genTest } from 'jest-bdd-generator';
@@ -153,8 +165,8 @@ node scripts/update-tests.mjs
 npx jbgen report
 ```
 
-The rows of `test.each()` are now the ones of the feature file, and the code of the steps stays as it was. `jbgen test` does the same [from the command line](../genTests.md).
+Your `test.each()` now has the new rows, and the code that you wrote for the steps is still there. You can also do this [from the command line](../genTests.md), with `jbgen test`.
 
-If a row has another result than your code, its scenario fails in the report. The report can't tell you which of the two is wrong. Ask the people who wrote the table before you change either of them.
+When a row fails in the report, either the table or your code is wrong. Ask the people who wrote the table before you change one of them.
 
-This updates the Jest tests only. The tests in other languages need their own tool that reads Gherkin.
+The teams with other programming languages take the same file, and update their tests with their own tools.
