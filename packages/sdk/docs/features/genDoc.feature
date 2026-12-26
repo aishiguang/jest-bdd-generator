@@ -23,6 +23,23 @@ Examples:
     | "expect(cart.total).toBeNull();"          |
     | "expect(cart.total).not.toBeUndefined();" |
 
+Scenario: assertion of a promise
+    Given an async test with <assertion>
+    When calling gen-doc and then gen-report with its output
+    Then the feature file has the assertion as a step
+    And every scenario of the tests is reported as passed
+Examples:
+    | assertion                                              |
+    | "await expect(load()).resolves.toBe(1);"               |
+    | "await expect(load()).resolves.not.toBeNull();"        |
+    | "return expect(load()).resolves.toBe(1);"              |
+
+Scenario: assertion of a promise that fails
+    Given an async test where the second of two awaited assertions fails
+    When calling gen-doc and then gen-report with its output
+    Then only the second assertion is reported as failed
+    And the command should exit with an error code
+
 Scenario: expression of several lines in the examples
     Given an example with an object of several lines and a comment
     When calling gen-doc and then gen-report with its output
