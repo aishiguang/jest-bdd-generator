@@ -44,7 +44,11 @@ npx jbgen test pathGherkinInput=./docs/features/format.feature
 ```
 If it already exists, its steps are reused. It is not overwritten: the result is printed, or saved to `pathOutput`.
 
-A feature can have several tests files, or a folder of them. Their steps are reused too, and only the scenarios that none of them have are generated. See [Organize features and tests](./pathRules.md).
+A feature can have several tests files, or a folder of them. Their steps are reused too, and only the scenarios that none of them have are generated. If a step is new or renamed in the feature file, but its scenario has a test in one of the other files, that test is not updated. You get a warning with the file and the step instead. Call the command again with that file to add the step:
+```bash
+npx jbgen test pathGherkinInput=./docs/features/cart.feature pathTestsInput=./tests/cart.unit.test.ts
+```
+See [Organize features and tests](./pathRules.md).
 
 ## Web UI
 You can try the demo version of our web UI for generating test code [here](/demos/generateTests).

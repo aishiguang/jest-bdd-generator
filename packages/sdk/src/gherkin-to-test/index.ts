@@ -4,10 +4,10 @@ import { /* GherkinDocument, */ IdGenerator /* , PickleStep */ } from '@cucumber
 import * as prettier from 'prettier';
 import { JestToGherkin } from '../jest-to-gherkin';
 import { getTestsPath } from '../path-rules';
-// import { Step } from '../types';
+import { Step } from '../types';
 import * as fs from 'fs';
 import * as path from 'path';
-import { TestGeneratorFromSource } from './TestGeneratorFromSource';
+import { IMissingStep, TestGeneratorFromSource } from './TestGeneratorFromSource';
 
 /*
 
@@ -44,6 +44,12 @@ export class TestGenerator extends TestGeneratorFromSource {
   }
 
   /**
+   * Steps of the Gherkin file that the tests in `pathOtherTests` don't have. These files are not generated again, so
+   * the steps are not in the result of `generateGherkin`.
+   */
+  missingSteps: (IMissingStep & { pathTests: string })[] = [];
+
+  /**
    * Generate Jest testing code from a Gherkin file, reusing the steps of a tests file.
    * @param options.pathTestsInput path to the tests file. If it is not specified, `getDefaultTestsPath` is used.
    * If the file does not exist, the tests are generated with a blank template.
@@ -61,10 +67,18 @@ export class TestGenerator extends TestGeneratorFromSource {
     const { pathGherkinInput, pathOtherTests = [] } = options;
     const pathTestsInput = options.pathTestsInput ?? this.getDefaultTestsPath(pathGherkinInput);
     // `compileKnownSteps` keeps the last source code, which has to be the one of the tests file to generate.
-    const stepsOfOtherFiles = pathOtherTests.flatMap((file) => this.compileKnownSteps(file));
+    const otherFiles = pathOtherTests.map((file) => ({ file, steps: this.compileKnownSteps(file) }));
+    const stepsOfOtherFiles = otherFiles.flatMap((other) => other.steps);
     const isBlank = !fs.existsSync(pathTestsInput);
     const steps = isBlank ? this.compileKnownStepsFromSource('') : this.compileKnownSteps(pathTestsInput);
     const gherkinSource = fs.readFileSync(pathGherkinInput).toString();
+    const isTest = (title: string) => (step: Step) => step.key === 'Scenario' && step.value === title;
+    this.missingSteps = this.findMissingSteps(stepsOfOtherFiles, gherkinSource)
+      .filter(({ title }) => !steps.some(isTest(title)))
+      .flatMap((missing) => {
+        const other = otherFiles.find((item) => item.steps.some(isTest(missing.title)));
+        return other ? [{ ...missing, pathTests: other.file }] : [];
+      });
     const testingCode = this.generateJestFromGherkin(steps, gherkinSource, stepsOfOtherFiles);
     if (!testingCode) {
       return testingCode;

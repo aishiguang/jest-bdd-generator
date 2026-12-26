@@ -132,9 +132,24 @@ function hasSameExamples({ examples = [], codeColumns }: Partial<ExampleStep>, r
   );
 }
 
+/** Finds the test of a scenario. The title of `test.each()` can have `$a` where the feature file has `<a>`. */
+function findScenario(steps: Step[], name: string): Step | undefined {
+  const titles = [name, name.replace(/<([^<>]+)>/g, '$$$1')];
+  return titles
+    .flatMap((title) => steps.find((s) => s.key === 'Scenario' && s.value === title) ?? [])
+    .shift();
+}
+
 /** Makes code safe to be placed inside of a block comment. */
 function escapeComment(code: string): string {
   return code.replace(/\*\//g, '*\\/');
+}
+
+/** A step of a feature file that the test of its scenario doesn't have. */
+export interface IMissingStep {
+  /** The title of the test. */
+  title: string;
+  step: string;
 }
 
 export class TestGeneratorFromSource {
@@ -220,10 +235,7 @@ export class TestGeneratorFromSource {
       .flatMap((child) => child.rule?.children ?? [child])
       .flatMap(({ scenario }) => scenario ?? []);
     const ownTests = scenarios.map((scenario) => this.findTest(steps, scenario));
-    const isMissing = scenarios.map(
-      ({ name }, i) =>
-        !ownTests[i] && !stepsOfOtherFiles.some((s) => s.key === 'Scenario' && s.value === name)
-    );
+    const isMissing = scenarios.map(({ name }, i) => !ownTests[i] && !findScenario(stepsOfOtherFiles, name));
     if (scenarios.length > 0 && !ownTests.some(Boolean) && !isMissing.includes(true)) {
       return '';
     }
@@ -269,13 +281,33 @@ export class TestGeneratorFromSource {
     return applyEdits(this.source, edits);
   }
 
-  /** Finds the test of a scenario. The title of `test.each()` can have `$a` where the feature file has `<a>`. */
+  /**
+   * Finds the steps of a feature that its tests don't have. Scenarios without any test are left out.
+   * @param steps steps of the tests files of this feature.
+   * @param gherkinSource source Gherkin text.
+   */
+  findMissingSteps(steps: Step[], gherkinSource: string): IMissingStep[] {
+    const { feature } = this.compileGherkinFromSource(gherkinSource);
+    const scenarios = (feature?.children ?? [])
+      .flatMap((child) => child.rule?.children ?? [child])
+      .flatMap(({ scenario }) => scenario ?? []);
+    return scenarios.flatMap((scenario) => {
+      const title = findScenario(steps, scenario.name)?.value;
+      return title === undefined
+        ? []
+        : scenario.steps
+            .filter(({ text }) => {
+              const criteria = normalizeStepText(text);
+              return !steps.some((s) => s.parent === title && normalizeStepText(s.value) === criteria);
+            })
+            .map(({ keyword, text }) => ({ title, step: `${keyword}${text}` }));
+    });
+  }
+
+  /** Finds the test of a scenario. */
   private findTest(steps: Step[], { name }: Scenario): OwnTest | undefined {
     const sourceFile = this.transpiler?.sourceFile;
-    const titles = [name, name.replace(/<([^<>]+)>/g, '$$$1')];
-    const scenario = titles
-      .flatMap((title) => steps.find((s) => s.key === 'Scenario' && s.value === title) ?? [])
-      .shift();
+    const scenario = findScenario(steps, name);
     const call = scenario && sourceFile && findCall(sourceFile, scenario);
     return call && { scenario, call };
   }

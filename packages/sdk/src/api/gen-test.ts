@@ -45,6 +45,15 @@ function getDefaultOptions({ pathGherkinInput }: Partial<IFileOptions>): Partial
   return { pathGherkinInput: pathOfFeature ?? path.join(defaultFeatures, `${name}.feature`) };
 }
 
+function findTestsOfFeature(
+  pathGherkinInput: string,
+  folder: string,
+  root: string
+): { path: string; distance: number }[] {
+  const { testsOfFeatures } = matchTests(createFeaturesTree(pathGherkinInput, root), createTestsTree(folder));
+  return [...testsOfFeatures.values()].flat();
+}
+
 /**
  * Finds the tests files of a feature.
  * @returns `main` is the one to update or create, and `others` are the rest of the series or folder.
@@ -55,17 +64,20 @@ function findTests(
 ): { main: string; others: string[] } {
   const exists = fs.existsSync(pathTestsInput);
   if (exists ? !fs.statSync(pathTestsInput).isDirectory() : path.extname(pathTestsInput) !== '') {
-    return { main: pathTestsInput, others: [] };
+    // The other files of its series have the tests of the other scenarios.
+    const folder = getDefaultTestsFolder();
+    const series = fs.existsSync(folder) ? findTestsOfFeature(pathGherkinInput, folder, root) : [];
+    const paths = series.map((file) => file.path);
+    return {
+      main: pathTestsInput,
+      others: paths.includes(pathTestsInput) ? paths.filter((file) => file !== pathTestsInput) : []
+    };
   }
   const defaultPath = getTestsPath(pathGherkinInput, pathTestsInput, root);
   if (!exists) {
     return { main: defaultPath, others: [] };
   }
-  const { testsOfFeatures } = matchTests(
-    createFeaturesTree(pathGherkinInput, root),
-    createTestsTree(pathTestsInput)
-  );
-  const tests = [...testsOfFeatures.values()].flat();
+  const tests = findTestsOfFeature(pathGherkinInput, pathTestsInput, root);
   const sameName = tests.filter(({ distance }) => distance === 0).map((file) => file.path);
   const main = sameName.includes(defaultPath) ? defaultPath : (sameName[0] ?? defaultPath);
   return { main, others: tests.map((file) => file.path).filter((file) => file !== main) };
@@ -73,7 +85,8 @@ function findTests(
 
 /**
  * Generates the tests of a Gherkin feature file. It reuses the steps of all the tests files of the feature. The
- * `jbgen test` command calls this function.
+ * `jbgen test` command calls this function. When a feature has several tests files, only one of them is generated, and
+ * the result has a warning for each step that the tests in the other files don't have.
  * @returns the result for each feature file. It has no `content` when every scenario already has a
  * test, or when the feature has no scenarios.
  */
@@ -97,6 +110,13 @@ export async function genTest(options: IGenTestOptions = {}): Promise<IGenerated
               `Define or import it, or write "${name}" in the feature file if it is text.`
           )
         );
+        generator.missingSteps.forEach(({ pathTests, title, step }) => {
+          const file = formatPath(pathTests);
+          warn(
+            `the test "${title}" in ${file} does not have the step "${step}". ` +
+              `To add it, use pathTestsInput=${file}`
+          );
+        });
         if (content === '') {
           return { reason: `every scenario of ${formatPath(fileOptions.pathGherkinInput)} has a test.` };
         }
