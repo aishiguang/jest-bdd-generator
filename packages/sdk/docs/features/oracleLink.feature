@@ -110,3 +110,18 @@ Scenario: React strict mode
     Given a page that renders TestOracle inside of StrictMode
     When opening a link
     Then the page has the table of the link and not the default one
+
+Scenario: the page around the table renders again
+    Given a page with an edited row, whose default rows are a new array each time
+    When the page renders again, and a link to a part of the page is clicked
+    Then the table still has the edited row, and people can go on editing it
+
+Scenario: default rows that arrive later
+    Given a page whose default rows are empty while they are downloaded
+    When the default rows arrive
+    Then the page has them
+
+Scenario: typing a negative number
+    Given a page with a column of numbers
+    When typing -1.5 one character after the other
+    Then the value is -1.5
