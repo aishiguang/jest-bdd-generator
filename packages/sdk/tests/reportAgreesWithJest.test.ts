@@ -13,18 +13,7 @@ const TIMEOUT = 120000;
  * bug is fixed. Do not add one without telling the maintainers.
  */
 const KNOWN_EXCEPTIONS: Record<string, string> = {
-  // A failing example has the same step texts as a passing one, because no step has the column that differs.
-  'samples/exceptions: column that is not in a step (2)': 'failed in Jest, passed in the report',
-  // The examples of `test.each()` are not a plain list of objects.
-  'samples/exceptions: variable (1)': 'passed in Jest, failed in the report',
-  'samples/exceptions: variable (2)': 'passed in Jest, failed in the report',
-  'samples/exceptions: variable with a failure (1)': 'passed in Jest, failed in the report',
-  'samples/exceptions: as const (1)': 'passed in Jest, failed in the report',
-  'samples/exceptions: as const (2)': 'passed in Jest, failed in the report',
-  'samples/exceptions: arrays (1)': 'passed in Jest, failed in the report',
-  'samples/exceptions: arrays (2)': 'passed in Jest, failed in the report',
-  'samples/exceptions: template (1)': 'passed in Jest, failed in the report',
-  'samples/exceptions: template (2)': 'passed in Jest, failed in the report',
+  // The examples of `test.each()` are computed, i.e. with `map()`, so their values are not known.
   'sdk/edgeCases: folders with other files (1)': 'passed in Jest, undefined in the report',
   'sdk/edgeCases: folders with other files (2)': 'passed in Jest, undefined in the report',
   'sdk/edgeCases: folders with other files (3)': 'passed in Jest, undefined in the report',
@@ -32,19 +21,7 @@ const KNOWN_EXCEPTIONS: Record<string, string> = {
   'sdk/edgeCases: help and unknown options (1)': 'passed in Jest, undefined in the report',
   'sdk/edgeCases: help and unknown options (2)': 'passed in Jest, undefined in the report',
   'sdk/edgeCases: help and unknown options (3)': 'passed in Jest, undefined in the report',
-  'sdk/edgeCases: help and unknown options (4)': 'passed in Jest, undefined in the report',
-  // Jest fills in the title of the test.
-  'samples/exceptions: title with $a (1)': 'none in Jest, failed in the report',
-  'samples/exceptions: title with $a (2)': 'none in Jest, failed in the report',
-  // The number is not written in the way that Cucumber reads numbers.
-  'samples/exceptions: number with an exponent (1)': 'passed in Jest, undefined in the report',
-  // The step comment is in a block of code other than `if`.
-  'samples/exceptions: step in a loop (1)': 'passed in Jest, undefined in the report',
-  'samples/exceptions: step in an else block (1)': 'passed in Jest, undefined in the report',
-  'samples/exceptions: step in a try block (1)': 'passed in Jest, undefined in the report',
-  // The step has a table or a text block under it in the feature file.
-  'samples/exceptions: step with a table (1)': 'passed in Jest, failed in the report',
-  'samples/exceptions: step with a text block (1)': 'passed in Jest, failed in the report'
+  'sdk/edgeCases: help and unknown options (4)': 'passed in Jest, undefined in the report'
 };
 
 type Outcome = 'passed' | 'failed' | 'pending' | 'undefined' | 'ambiguous' | 'none';
@@ -138,6 +115,10 @@ describe('Reports agree with Jest', () => {
     const fullPath = path.join(cwd, file);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, content);
+  }
+
+  function read(file: string) {
+    return fs.readFileSync(path.join(cwd, file)).toString();
   }
 
   /** Copies the features and tests of a package into a folder of the project. */
@@ -244,6 +225,260 @@ describe('Reports agree with Jest', () => {
 
       //@And only the known exceptions are different
       expect(exceptions).toEqual(KNOWN_EXCEPTIONS);
+    },
+    TIMEOUT
+  );
+
+  const OUTLINE = getOutline('add', ['1', '20']);
+  const STEP = `{
+    //@Given a number <a>
+    expect(a).toBeLessThan(9);
+  }`;
+
+  function getOutline(title: string, rows: string[], header = 'a') {
+    const table = [header, ...rows].map((row) => `| ${row} |`).join('\n');
+    return `Scenario Outline: ${title}\n  Given a number <a>\n\nExamples:\n${table}\n`;
+  }
+
+  /** The feature and the tests of each style. The example 1 passes, and 20 fails. */
+  const STYLES: Record<string, { feature?: string; tests: string }> = {
+    'a column that no step has': {
+      feature: getOutline('add', ['1 | 1', '1 | 20'], 'a | b'),
+      tests: `test.each([{ a: 1, b: 1 }, { a: 1, b: 20 }])('add', ({ a, b }) => {
+        //@Given a number <a>
+        expect(a * b).toBeLessThan(9);
+      });`
+    },
+    'examples in a variable': {
+      tests: `const rows = [{ a: 1 }, { a: 20 }]; test.each(rows)('add', ({ a }) => ${STEP});`
+    },
+    'examples with as const': {
+      tests: `test.each([{ a: 1 }, { a: 20 }] as const)('add', ({ a }) => ${STEP});`
+    },
+    'examples in arrays': { tests: `test.each([[1, 'x'], [20, 'y']])('add', (a, b) => ${STEP});` },
+    'examples without names': { tests: `test.each([1, 20])('add', (a) => ${STEP});` },
+    'a template table of examples': {
+      tests: 'test.each`\n a | b\n ${1} | ${2}\n ${20} | ${3}\n`(' + `'add', ({ a }) => ${STEP});`
+    },
+    'numbers with an exponent': {
+      feature: getOutline('add', ['1e0', '2e1']),
+      tests: `test.each([{ a: 1e0 }, { a: 2e1 }])('add', ({ a }) => ${STEP});`
+    },
+    'a title with $a': {
+      feature: getOutline('add $a', ['1', '20']),
+      tests: `test.each([{ a: 1 }, { a: 20 }])('add $a', ({ a }) => ${STEP});
+      test.each([{ a: 1 }])('add $a more', ({ a }) => { expect(a).toBe(2); });`
+    },
+    'a title with $a, and <a> in the feature': {
+      feature: getOutline('add <a>', ['1', '20']),
+      tests: `test.each([{ a: 1 }, { a: 20 }])('add $a', ({ a }) => ${STEP});`
+    },
+    'a title with %s': {
+      feature: getOutline('add %s', ['1', '20']),
+      tests: `test.each([[1], [20]])('add %s', (a) => ${STEP});`
+    },
+    'a title with <a> in both': {
+      feature: getOutline('add <a>', ['1', '20']),
+      tests: `test.each([{ a: 1 }, { a: 20 }])('add <a>', ({ a }) => ${STEP});`
+    }
+  };
+
+  function writeProject(feature: string, tests: string) {
+    write('docs/features/math.feature', `Feature: math\n\n${feature}`);
+    write(
+      'tests/math.test.ts',
+      `import { describe, test, expect } from '@jest/globals';\n\ndescribe('math', () => {\n  ${tests}\n});\n`
+    );
+  }
+
+  function run(...args: string[]) {
+    const { status, stdout, stderr } = child_process.spawnSync(
+      process.execPath,
+      [path.join(SDK_ROOT, 'bin/jbgen.js'), ...args],
+      { cwd }
+    );
+    return { status, output: `${stdout}${stderr}` };
+  }
+
+  test.each([
+    { style: 'a column that no step has' },
+    { style: 'examples in a variable' },
+    { style: 'examples with as const' },
+    { style: 'examples in arrays' },
+    { style: 'examples without names' },
+    { style: 'a template table of examples' },
+    { style: 'numbers with an exponent' },
+    { style: 'a title with $a' },
+    { style: 'a title with $a, and <a> in the feature' },
+    { style: 'a title with %s' },
+    { style: 'a title with <a> in both' }
+  ])(
+    'each example has its own result',
+    async ({ style }) => {
+      //@Given tests with <style>, where only the last example fails
+      const { feature = OUTLINE, tests } = STYLES[style];
+      writeProject(feature, tests);
+
+      //@When calling jbgen report
+      const { output } = run('report');
+
+      //@Then the first example is reported as passed and the last one as failed
+      expect(output).toContain('2 scenarios (1 failed, 1 passed)');
+      expect([...readReport().values()].flat()).toEqual(['passed', 'failed']);
+    },
+    TIMEOUT
+  );
+
+  test.each([
+    {
+      style: 'a failing column that the feature lacks',
+      feature: getOutline('add', ['1']),
+      tests: STYLES['a column that no step has'].tests
+    },
+    {
+      style: 'a feature without examples',
+      feature: 'Scenario: add\n  Given some numbers\n',
+      tests: `test.each([{ a: 1 }, { a: 20 }])('add', ({ a }) => {
+        //@Given some numbers
+        expect(a).toBeLessThan(9);
+      });`
+    },
+    {
+      style: 'rows that are added later',
+      feature: getOutline('add', ['1']),
+      tests: `const rows = [{ a: 1 }]; rows.unshift({ a: 1 }, { a: 20 }); test.each(rows)('add', ({ a }) => ${STEP});`
+    }
+  ])(
+    'examples that cannot be told apart',
+    async ({ feature, tests }) => {
+      //@Given tests with <style>, where one of the examples fails
+      writeProject(feature, tests);
+
+      //@When calling jbgen report
+      const { output } = run('report');
+
+      //@Then the scenario is reported as failed
+      expect(output).toContain('1 scenario (1 failed)');
+    },
+    TIMEOUT
+  );
+
+  test.each([
+    { style: 'examples in a variable' },
+    { style: 'examples in arrays' },
+    { style: 'a template table of examples' },
+    { style: 'a title with $a' }
+  ])(
+    'an example that the tests do not have',
+    async ({ style }) => {
+      //@Given tests with <style>, and an example in the feature that they do not have
+      const { feature = OUTLINE, tests } = STYLES[style];
+      writeProject(feature.replace('| 20 |', '| 2 |'), tests.replace(/20/g, '3'));
+
+      //@When calling jbgen report
+      const { status } = run('report');
+
+      //@Then the example is not reported as passed
+      expect([...readReport().values()].flat()).toEqual(['passed', 'failed']);
+      expect(status).toBe(1);
+    },
+    TIMEOUT
+  );
+
+  test.each([
+    { block: 'a for loop', code: '//@Given a number\nlet a = 1;\nfor (const b of [1]) { STEP }' },
+    { block: 'a while loop', code: '//@Given a number\nlet a = 1;\nwhile (a < 2) { STEP }' },
+    { block: 'an else block', code: '//@Given a number\nlet a = 1;\nif (a > 1) { a = 5; } else { STEP }' },
+    {
+      block: 'an else if block',
+      code: '//@Given a number\nlet a = 1;\nif (a > 1) { a = 5; } else if (a === 1) { STEP }'
+    },
+    { block: 'a try block', code: '//@Given a number\nlet a = 1;\ntry { STEP } finally { a = 5; }' },
+    { block: 'a finally block', code: '//@Given a number\nlet a = 1;\ntry { a = 1; } finally { STEP }' },
+    { block: 'a try block with all steps', code: 'try { //@Given a number\nlet a = 1;\nSTEP } finally { }' }
+  ])(
+    'step in a block of code',
+    async ({ code }) => {
+      //@Given a test that has its last step in <block>
+      const steps = code
+        .replace('STEP', '\n//@Then it is one\na++;\nexpect(a).toBe(2);\n')
+        .replace('{ //', '{\n//');
+      writeProject(
+        'Scenario: add\n  Given a number\n  Then it is one\n',
+        `test('add', async () => {\n${steps}\n});`
+      );
+      const source = read('tests/math.test.ts');
+
+      //@When calling jbgen report and jbgen test
+      const { output } = run('report');
+      expect(run('test', 'pathGherkinInput=./docs/features/math.feature', 'pathOutput=./out.ts').status).toBe(
+        0
+      );
+
+      //@Then the scenario is reported as passed
+      expect(output).toContain('1 scenario (1 passed)');
+
+      //@And the generated tests are the same and still pass
+      const withoutFormat = (text: string) => text.replace(/["'\s]/g, '');
+      expect(withoutFormat(read('out.ts'))).toBe(withoutFormat(source));
+      write('tests/math.test.ts', read('out.ts'));
+      expect(run('report').output).toContain('1 scenario (1 passed)');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'steps with a table or a text block',
+    async () => {
+      //@Given a feature with the same step with a table, with a text block and with nothing under it
+      const scenarios = { table: '    | a | b |\n', text: '    """\n    text\n    """\n', nothing: '' };
+      writeProject(
+        Object.entries(scenarios)
+          .map(([name, content]) => `Scenario: ${name}\n  Given a thing\n${content}  Then it works\n`)
+          .join('\n'),
+        Object.keys(scenarios)
+          .map(
+            (name) =>
+              `test('${name}', () => {\n//@Given a thing\nexpect(1).toBe(1);\n//@Then it works\nexpect(1).toBe(1);\n});`
+          )
+          .join('\n')
+      );
+
+      //@When calling jbgen report
+      const { output } = run('report');
+
+      //@Then all the scenarios are reported as passed
+      expect(output).toContain('3 scenarios (3 passed)');
+    },
+    TIMEOUT
+  );
+
+  test.each([
+    { style: 'examples in a variable' },
+    { style: 'examples in arrays' },
+    { style: 'a template table of examples' },
+    { style: 'a title with $a' }
+  ])(
+    'feature files from other styles of examples',
+    async ({ style }) => {
+      //@Given tests with <style>
+      writeProject('', STYLES[style].tests.split('\n      test.each')[0]);
+      fs.rmSync(path.join(cwd, 'docs'), { recursive: true });
+
+      //@When calling jbgen doc, and then jbgen report with its feature file
+      const doc = run(
+        'doc',
+        'pathTestsInput=./tests/math.test.ts',
+        'pathOutput=./docs/features/math.feature'
+      );
+      expect(doc.status).toBe(0);
+      run('report');
+
+      //@Then the feature file has the examples
+      expect(read('docs/features/math.feature')).toMatch(/Examples:\n\| +a .*\n\| +1 .*\n\| +20 /);
+
+      //@And each example has its own result
+      expect([...readReport().values()].flat()).toEqual(['passed', 'failed']);
     },
     TIMEOUT
   );

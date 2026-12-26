@@ -1,4 +1,4 @@
-Feature: exceptions
+Feature: otherStyles
 
 Scenario Outline: column that is not in a step
   Given a user <user>

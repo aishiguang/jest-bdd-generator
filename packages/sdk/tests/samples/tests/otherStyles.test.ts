@@ -1,6 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 
-describe('exceptions', () => {
+describe('otherStyles', () => {
   test.each([
     { user: 1, age: 1 },
     { user: 1, age: 20 }
