@@ -1,25 +1,11 @@
-import * as path from 'path';
-import { generateComments } from '../jest-to-gherkin';
-import { getFirstTestsFile, run, warnAboutSyntaxErrors } from './adapter';
-import { getDefaultTestsFolder, TESTS_EXTENSIONS } from '../path-rules';
+import { genComments } from '../index';
+import { printFiles, run } from './adapter';
 
-type IOptions = Parameters<typeof generateComments>[0] & { pathOutput?: string };
-
-void run<IOptions, string>({
-  execute: (options) => {
-    warnAboutSyntaxErrors(options.pathTestsInput);
-    return generateComments(options);
+void run({
+  execute: genComments,
+  options: {
+    pathTestsInput: 'Tests file, or a folder of them and its subfolders. Default: the first file in ./tests',
+    pathOutput: 'Tests file or folder to write. Default: print the result'
   },
-  getDefaultOptions: ({ pathTestsInput }) => ({ pathTestsInput: pathTestsInput ?? getFirstTestsFile() }),
-  inputs: {
-    pathTestsInput: {
-      description: 'Tests file, or a folder of them and its subfolders. Default: the first file in ./tests',
-      extensions: TESTS_EXTENSIONS,
-      defaultFolder: getDefaultTestsFolder()
-    }
-  },
-  output: {
-    description: 'Tests file or folder to write. Default: print the result',
-    getFileName: (_name, { pathTestsInput }) => path.basename(pathTestsInput)
-  }
+  print: printFiles
 });

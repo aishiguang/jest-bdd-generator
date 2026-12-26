@@ -8,7 +8,8 @@ import { Step } from '../types';
 
 export * from '../types';
 
-const newId = IdGenerator.uuid();
+// Not `uuid()`: it needs `crypto.randomUUID`, which browsers only have on HTTPS pages.
+const newId = IdGenerator.incrementing();
 const builder = new AstBuilder(newId);
 const matcher = new GherkinClassicTokenMatcher();
 const parser = new Parser(builder, matcher);

@@ -21,6 +21,7 @@ export type IStep = {
     stepParams?: string[];
     isPending?: boolean;
     key: IStepKey;
+    conjunction?: 'And' | 'But' | '*';
     value: string;
     examples?: Array<Record<string, ExampleValue>>;
     codeColumns?: string[][];

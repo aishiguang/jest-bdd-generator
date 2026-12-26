@@ -28,10 +28,10 @@ The keyword doesn't have to be the same as in the feature file. Only the text of
 ## Code Invocation
 To generate comments programmatically, you can use the following code:
 ```ts
-import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin/JestToGherkin';
+import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin';
 
 const transpiler = new JestToGherkin();
-transpiler.transpile(jestSource, { fileName: '*.test.ts' });
+transpiler.transpile(jestSource, { fileName: 'a.test.ts' });
 const ret = transpiler.generateComments();
 ```
 

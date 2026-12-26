@@ -29,7 +29,7 @@ const sidebars: { docsSidebar: Array<SidebarItemCategoryConfig | SidebarItemConf
       type: 'category',
       label: 'More Features',
       collapsible: false,
-      items: ['generateComments', 'generateGherkins']
+      items: ['generateComments', 'generateGherkins', 'api']
     },
 
     {

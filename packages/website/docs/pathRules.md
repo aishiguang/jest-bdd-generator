@@ -24,3 +24,11 @@ npx gen-report                                           # everything
 npx gen-report pathFeatureInput=./docs/features/math     # docs/reports/math/tests-report.html
 npx gen-test pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
 ```
+
+The same rules work [from code](./api.md):
+```ts
+import { runTests, genTest } from 'jest-bdd-generator';
+
+await runTests({ pathFeatureInput: './docs/features/math' });
+await genTest({ pathGherkinInput: './docs/features/math' });
+```

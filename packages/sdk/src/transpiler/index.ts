@@ -169,6 +169,21 @@ export function getTitle(node: ts.Expression): string {
   return `<${node.getText()}>`;
 }
 
+/**
+ * The syntax errors of the code, i.e. `6:19: Expression expected.` with the line and the character.
+ * The steps after a syntax error may be missing.
+ */
+export function getSyntaxErrors(source: string, fileName: string): string[] {
+  const { diagnostics = [] } = ts.transpileModule(source, { fileName, reportDiagnostics: true });
+  return diagnostics.flatMap(({ file, start, messageText }) => {
+    if (!file || start === undefined) {
+      return [];
+    }
+    const { line, character } = file.getLineAndCharacterOfPosition(start);
+    return [`${line + 1}:${character + 1}: ${ts.flattenDiagnosticMessageText(messageText, ' ')}`];
+  });
+}
+
 export type ICallbackOnFunctionExpression = (
   node: ts.Expression,
   callExpression: ts.CallExpression,
@@ -220,6 +235,10 @@ export class Transpile {
    */
   source: string = '';
   sourceFile?: ts.SourceFile;
+  /** The syntax errors of the last transpiled tests, with their positions. The steps after them may be missing. */
+  public get syntaxErrors(): string[] {
+    return this.sourceFile ? getSyntaxErrors(this.source, this.sourceFile.fileName) : [];
+  }
   /**
    * The retrieved step.
    * During the transpilation, steps are pushed into this array.

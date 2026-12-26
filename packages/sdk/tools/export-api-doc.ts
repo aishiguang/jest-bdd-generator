@@ -43,7 +43,9 @@ if (!fs.existsSync(pathOfBaseConfig)) {
 generateAPIExtraction(pathOfBaseConfig);
 
 if (exportsPackageJSON && Object.keys(exportsPackageJSON).length) {
-  Object.keys(exportsPackageJSON).forEach((subModuleName) => {
+  // The report of the main entry is generated above.
+  const subModuleNames = Object.keys(exportsPackageJSON).filter((name) => name !== '.');
+  subModuleNames.forEach((subModuleName) => {
     // if (fs.exists(subModule))
     const moduleConfig = exportsPackageJSON[subModuleName as keyof typeof exportsPackageJSON];
     const route = path.join('./', moduleConfig.types);

@@ -17,11 +17,11 @@ If a `Scenario` is missing its implementation, the API will search for each step
 ## Code Invocation
 To generate tests programmatically, you can invoke the API as follows:
 ```ts
-import { TestGeneratorFromSource } from 'jest-bdd-generator/lib/gherkin-to-test/TestGeneratorFromSource';
+import { TestGeneratorFromSource } from 'jest-bdd-generator/lib/gherkin-to-test';
 
 const generator = new TestGeneratorFromSource();
 const steps = generator.compileKnownStepsFromSource(jestSource);
-const ret = generator.generateGherkinFromSource(steps, gherkinSource);
+const ret = generator.generateJestFromGherkin(steps, gherkinSource);
 ```
 
 ## CLI

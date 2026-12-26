@@ -9,6 +9,9 @@ This is a rule of the project, and it differs from Cucumber. In every feature fi
 
 Users read the rule in [`packages/website/docs/exampleCells.md`](packages/website/docs/exampleCells.md) and [`packages/sdk/README.md`](packages/sdk/README.md). The code is in [`packages/sdk/src/example-cells.ts`](packages/sdk/src/example-cells.ts), and the scenarios are in [`genReport.feature`](packages/sdk/docs/features/genReport.feature) and [`edgeCases.feature`](packages/sdk/docs/features/edgeCases.feature).
 
+## The commands are a thin layer over the SDK
+Everything that a command does is a function of the SDK, in [`packages/sdk/src/api`](packages/sdk/src/api). A command in `packages/sdk/src/commands` only reads and formats the options, calls that function, and prints the result. Don't put path finding, defaults, checks, warnings or file writing in a command, because they would not work for users of the SDK.
+
 ## Order of work
 1. Describe the behavior in a `packages/sdk/docs/features/*.feature` file.
 2. Write the Jest tests in `packages/sdk/tests`, with the same steps as `//@Given`, `//@When`, `//@Then` and `//@And` comments.

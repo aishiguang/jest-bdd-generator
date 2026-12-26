@@ -85,24 +85,48 @@ npx gen-test pathGherkinInput=./docs/features/math       # creates the missing f
 - Jest 24.9 to 30, installed in your project together with the transformer it needs, such as `ts-jest`. Versions before 1.0 included Jest 27 and `ts-jest`. If your project relied on them, run `npm install --save-dev jest ts-jest`, and add `jest-environment-jsdom` if your tests use js-dom.
 - For the web UI only: `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`.
 
+# Use it from code
+Everything that the commands do is also a function. The commands only read the options of the command line, call these functions, and print the result, so the options, defaults and path rules are the same:
+
+| Command | Function | Result |
+| --- | --- | --- |
+| `gen-report` | `runTests()` | `false` when a scenario failed |
+| `gen-doc` | `genDoc()` | The generated files |
+| `gen-test` | `genTest()` | The generated files |
+| `gen-comments` | `genComments()` | The generated files |
+
+```ts
+import { genTest } from 'jest-bdd-generator';
+
+const files = await genTest({ pathGherkinInput: './docs/features/math' });
+files.forEach(({ pathInput, pathOutput, content, warnings }) => {
+  // `pathOutput` is empty when the code is only returned, and `content` is empty when there is nothing to generate.
+});
+```
+
+- A path that does not exist throws an `InputError`.
+- When some files of a folder can't be generated, a `GenerateError` is thrown after the other ones are written. It has `failures` and `files`.
+
+`jest-bdd-generator` needs Node.js. For the browser, or for code that isn't in a file, use the classes below from `jest-bdd-generator/lib/...`. They work on text, so give `transpile()` a `fileName` that ends with `.test.tsx` if the tests have JSX. `transpiler.syntaxErrors` lists the syntax errors in the tests.
+
 # Features:
 
 
 ## 1. View DEFINED STEPS
 ```ts
-import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin/JestToGherkin';
+import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin';
 
 const transpiler = new JestToGherkin();
-transpiler.transpile(jestSource, { fileName: '*.test.ts' });
+transpiler.transpile(jestSource, { fileName: 'a.test.ts' });
 const uniqueSteps = transpiler.uniqueSteps;
 ```
 
 ## 1. Generate comments of test code from DEFINED STEPS
 ```ts
-import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin/JestToGherkin';
+import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin';
 
 const transpiler = new JestToGherkin();
-transpiler.transpile(jestSource, { fileName: '*.test.ts' });
+transpiler.transpile(jestSource, { fileName: 'a.test.ts' });
 const ret = transpiler.generateComments();
 ```
 
@@ -113,11 +137,11 @@ npx gen-comments pathTestsInput=./tests/format.test.ts  # pathOutput=./generated
 
 ## 1. Generate test code from Gherkin Document and DEFINED STEPS
 ```ts
-import { TestGeneratorFromSource } from 'jest-bdd-generator/lib/gherkin-to-test/TestGeneratorFromSource';
+import { TestGeneratorFromSource } from 'jest-bdd-generator/lib/gherkin-to-test';
 
 const generator = new TestGeneratorFromSource();
 const steps = generator.compileKnownStepsFromSource(jestSource);
-const ret = generator.generateGherkinFromSource(steps, gherkinSource) 
+const ret = generator.generateJestFromGherkin(steps, gherkinSource);
 ```
 
 ```bash
@@ -126,7 +150,7 @@ npx gen-test pathTestsInput=./tests/format.test.ts pathGherkinInput=./docs/featu
 
 ## 1. Generate Gherkin from DEFINED STEPS
 ```ts
-import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin/JestToGherkin';
+import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin';
 
 const transpiler = new JestToGherkin();
 const ret = transpiler.transpile(jestSource, { fileName: 'a.test.ts' }).outputText;
@@ -138,13 +162,14 @@ npx gen-doc pathTestsInput=./tests/format.test.ts # pathOutput=./doc/features/fo
 
 ## 1. Generate Report.html
 ```ts
-import { runTests } from 'jest-bdd-generator'
+import { runTests } from 'jest-bdd-generator';
 
-runTest({
-  pathFeatureInput: './docs/features/format.feature',
-  pathTestsInput: './tests/format.test.ts',
-  pathOutput: './docs/reports/' // default = './docs/reports'
-})
+// Resolves to false when a scenario failed.
+const success = await runTests({
+  pathFeatureInput: './docs/features/format.feature', // default = './docs/features'
+  pathTestsInput: './tests/format.test.ts', // default = './tests'
+  pathOutput: './docs/reports' // default = './docs/reports'
+});
 ```
 
 ```bash

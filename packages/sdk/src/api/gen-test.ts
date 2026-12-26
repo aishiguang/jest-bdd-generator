@@ -1,0 +1,124 @@
+import * as path from 'path';
+import * as fs from 'fs';
+import { TestGenerator } from '../gherkin-to-test';
+import {
+  createFeaturesTree,
+  createTestsTree,
+  FEATURE_EXTENSIONS,
+  getDefaultFeaturesFolder,
+  getDefaultTestsFolder,
+  getTestsPath,
+  listFiles,
+  matchTests,
+  TESTS_EXTENSIONS
+} from '../path-rules';
+import { InputError } from './errors';
+import { generateFiles, IGeneratedFile, warnAboutSyntaxErrors } from './generate-files';
+
+export interface IGenTestOptions {
+  /** Feature file, or a folder of them and its subfolders. Default: the feature of the first file in `./tests`. */
+  pathGherkinInput?: string;
+  /** Tests file, or a folder with the tests files of the feature. Default: `./tests`. */
+  pathTestsInput?: string;
+  /** Tests file or folder to write. By default a missing tests file is created, and an existing one is not changed. */
+  pathOutput?: string;
+}
+
+type IFileOptions = IGenTestOptions & { pathGherkinInput: string };
+
+function getDefaultOptions({ pathGherkinInput }: Partial<IFileOptions>): Partial<IFileOptions> {
+  const defaultFeatures = getDefaultFeaturesFolder();
+  const pathTests = getDefaultTestsFolder();
+  const [firstTestsFile] = fs.existsSync(pathTests) ? listFiles(pathTests, TESTS_EXTENSIONS) : [];
+  if (pathGherkinInput || !firstTestsFile) {
+    return { pathGherkinInput: defaultFeatures };
+  }
+
+  // `pathTestsInput` stays empty, because the feature can have more tests files than this one.
+  const { testsOfFeatures } = fs.existsSync(defaultFeatures)
+    ? matchTests(createFeaturesTree(defaultFeatures), createTestsTree(pathTests))
+    : { testsOfFeatures: new Map<string, { path: string }[]>() };
+  const [pathOfFeature] =
+    [...testsOfFeatures].find(([, tests]) => tests.some((file) => file.path === firstTestsFile)) ?? [];
+  const name = path.relative(pathTests, firstTestsFile).replace(/\.test\.tsx?$/, '');
+  return { pathGherkinInput: pathOfFeature ?? path.join(defaultFeatures, `${name}.feature`) };
+}
+
+/**
+ * Finds the tests files of a feature.
+ * @returns `main` is the one to update or create, and `others` are the rest of the series or folder.
+ */
+function findTests(
+  { pathTestsInput = getDefaultTestsFolder(), pathGherkinInput }: IFileOptions,
+  root: string
+): { main: string; others: string[] } {
+  const exists = fs.existsSync(pathTestsInput);
+  if (exists ? !fs.statSync(pathTestsInput).isDirectory() : path.extname(pathTestsInput) !== '') {
+    return { main: pathTestsInput, others: [] };
+  }
+  const defaultPath = getTestsPath(pathGherkinInput, pathTestsInput, root);
+  if (!exists) {
+    return { main: defaultPath, others: [] };
+  }
+  const { testsOfFeatures } = matchTests(
+    createFeaturesTree(pathGherkinInput, root),
+    createTestsTree(pathTestsInput)
+  );
+  const tests = [...testsOfFeatures.values()].flat();
+  const sameName = tests.filter(({ distance }) => distance === 0).map((file) => file.path);
+  const main = sameName.includes(defaultPath) ? defaultPath : (sameName[0] ?? defaultPath);
+  return { main, others: tests.map((file) => file.path).filter((file) => file !== main) };
+}
+
+/**
+ * Generates the tests of a Gherkin feature file. It reuses the steps of all the tests files of the feature. The
+ * `gen-test` command calls this function.
+ * @returns the result for each feature file. It has no `content` when every scenario already has a test.
+ */
+export async function genTest(options: IGenTestOptions = {}): Promise<IGeneratedFile[]> {
+  return generateFiles<IFileOptions>(
+    {
+      execute: async (fileOptions, root, warn) => {
+        const generator = new TestGenerator();
+        const { main, others } = findTests(fileOptions, root);
+        [main, ...others]
+          .filter((file) => fs.existsSync(file))
+          .forEach((file) => warnAboutSyntaxErrors(file, warn));
+        const content = await generator.generateGherkin({
+          pathGherkinInput: fileOptions.pathGherkinInput,
+          pathTestsInput: main,
+          pathOtherTests: others
+        });
+        generator.unknownIdentifiers.forEach((name) =>
+          warn(
+            `the tests do not have the identifier ${name} from the Examples. ` +
+              `Define or import it, or write "${name}" in the feature file if it is text.`
+          )
+        );
+        if (content === '') {
+          return {};
+        }
+        if (!content) {
+          throw new InputError('There is no Feature in this file.');
+        }
+        return { content, pathOutput: fs.existsSync(main) ? undefined : main };
+      },
+      getDefaultOptions,
+      inputs: {
+        pathTestsInput: {
+          extensions: TESTS_EXTENSIONS,
+          defaultFolder: getDefaultTestsFolder(),
+          acceptsFolder: true,
+          isCreatable: true
+        },
+        pathGherkinInput: { extensions: FEATURE_EXTENSIONS, defaultFolder: getDefaultFeaturesFolder() }
+      },
+      output: {
+        // JSX needs the extension of the existing tests file.
+        getFileName: (name, fileOptions, root) =>
+          `${name}.test${path.extname(findTests(fileOptions, root).main) === '.tsx' ? '.tsx' : '.ts'}`
+      }
+    },
+    options
+  );
+}
