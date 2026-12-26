@@ -643,6 +643,111 @@ Scenario: ceil
   );
 
   test.each([
+    { files: 'math.unit.test.ts' },
+    { files: 'math.test.ts, math/floor.test.ts' },
+    { files: 'math/round.test.ts, math/floor.test.ts' }
+  ])(
+    'gen-test notices new steps in the other tests files',
+    async ({ files }) => {
+      //@Given a feature with the scenarios round and floor, where a step of floor is renamed
+      writeFeature('math.feature', { name: 'round' }, { name: 'floor' });
+      const feature = read('docs/features/math.feature');
+      const index = feature.lastIndexOf('it is right');
+      write('docs/features/math.feature', `${feature.slice(0, index)}it is renamed\n`);
+
+      //@Given <files> that have the tests with the old step
+      const names = splitList(files);
+      const file = names[names.length - 1];
+      if (names.length === 1) {
+        writeTests(file, { name: 'round' }, { name: 'floor' });
+      } else {
+        writeTests(names[0], { name: 'round' });
+        writeTests(file, { name: 'floor' });
+      }
+
+      //@When calling gen-test with the feature file
+      const { status, output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+      expect(status).toBe(0);
+
+      //@Then a warning has the tests file, the test and the new step, and how to add it
+      expect(output.match(/^Warning: .*$/gm)).toEqual([
+        `Warning: the test "floor" in tests/${file} does not have the step "Then it is renamed". ` +
+          `To add it, use pathTestsInput=tests/${file}`
+      ]);
+
+      //@And no tests are generated for floor
+      expect(output).not.toContain('test("floor"');
+
+      //@When calling gen-test with that tests file as pathTestsInput
+      const updated = run(
+        'jbgen',
+        'test',
+        'pathGherkinInput=./docs/features/math.feature',
+        `pathTestsInput=tests/${file}`
+      );
+
+      //@Then the output has the new step, and there is no warning
+      expect(updated.output).toContain('//@Then it is renamed');
+      expect(updated.output).not.toContain('Warning');
+
+      //@And round is not generated again
+      expect(updated.output.split(/test\(["']round["']/).length - 1).toBe(names.length === 1 ? 1 : 0);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'gen-test has no warning when the tests files have all the steps',
+    async () => {
+      //@Given a feature and a series of tests files that have all of its steps, also as assertions or in several files
+      writeFeature('math.feature', { name: 'round' }, { name: 'floor' });
+      const feature = read('docs/features/math.feature');
+      write('docs/features/math.feature', `${feature}  And expect(a).toBe('b');\n  And another step\n`);
+      writeTests('math.unit.test.ts', { name: 'round' }, { name: 'floor' });
+      write(
+        'tests/math/more.test.ts',
+        getTests([{ name: 'floor' }]).replace('//@Then it is right', '//@Then another step')
+      );
+
+      //@When calling gen-test with the feature file
+      const { output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+
+      //@Then there is no warning
+      expect(output).not.toContain('Warning');
+      expect(output).toContain('Nothing to generate');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'gen-test finds titles with $a in the other tests files',
+    async () => {
+      //@Given a feature with the title "round <a>", and math.unit.test.ts with "round $a"
+      const table = 'Examples:\n| a |\n| 1 |\n';
+      write(
+        'docs/features/math.feature',
+        `Feature: demo\n\nScenario Outline: round <a>\n  Given a number <a>\n\n${table}`
+      );
+      write(
+        'tests/math.unit.test.ts',
+        `describe('demo', () => {
+  test.each([{ a: 1 }])('round $a', ({ a }) => {
+    //@Given a number <a>
+    expect(a).toBe(1);
+  });
+});`
+      );
+
+      //@When calling gen-test with the feature file
+      const { output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+
+      //@Then a short message says that every scenario has a test
+      expect(output).toBe('Nothing to generate: every scenario of docs/features/math.feature has a test.\n');
+    },
+    TIMEOUT
+  );
+
+  test.each([
     { args: 'pathGherkinInput=./docs/features/math.feature' },
     { args: 'pathGherkinInput=./docs/features' },
     { args: 'pathGherkinInput=./docs/features/math.feature pathOutput=./out/' }
