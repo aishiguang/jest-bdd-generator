@@ -1,67 +1,124 @@
-Feature: Examples checked by a test oracle
+Feature: Examples filled and checked by a test oracle
 
-  A test oracle is a function that knows the right results. Today it only runs in the web UI, and its table is copied
-  by hand, so nobody notices when the source of the results changes later. Here a table names its oracle, and one
-  command finds the cells that no longer match, or rewrites them. The table stays written out in the feature file, so
-  people, AI agents and git always see the values.
+  A test oracle is a function that gives the result for a row of inputs. On the web page, people such as an operations
+  team choose the inputs, try many of them at once, and copy the table into a feature file. This file is then the
+  contract for the developers of every language. Here a table also names its oracle, so one command can find the
+  results that differ later.
 
-  1. A table names its oracle with a tag directly above its Examples, such as @oracle:rounding.
-  2. The oracle is an exported function with that name in an oracle file, such as tests/math.oracle.ts. It takes a row
-     as an object and returns an object with the results, such as { result: 1235 }. It can be async.
-  3. The names that it returns are the result columns. All the other columns are inputs, and only people change them.
-  4. Results are compared by value, as toEqual of Jest does, and are written as JavaScript or JSON like every cell.
-  5. An oracle must not call the code that the tests check. Otherwise an update would write the mistakes of this code
-     into the table, and the tests would pass.
+  1. Only people choose the rows, on the web page or in the file. The command never adds, changes or removes inputs.
+  2. The feature file stays plain Gherkin with every value written out. Teams that use Cucumber for Python, Java or
+     another language need neither the oracle nor this package.
+  3. The oracle can be the code under test, so its results are not always right. A difference means that the table or
+     the code is wrong, and only a person can tell which one. The command only checks, unless it is told to write.
+  4. Results that the command wrote are not expected values yet. Their table gets the tag @unconfirmed, and a person
+     removes it after reading them. The command never removes it.
+  5. A table names its oracle with a tag directly above its Examples, such as @oracle:rounding. This is an exported
+     function with that name in an oracle file, such as tests/math.oracle.ts. It takes a row as an object and returns
+     an object with the results, such as { result: 1235 }. It can be async.
+  6. The names that it returns are the result columns. All the other columns are inputs.
+  7. Results are compared by value, as toEqual of Jest does, and are written as JavaScript or JSON like every cell.
 
-  The function of the SDK is runOracles, and the command is `oracle` of the unified CLI. It only checks, unless it is
-  called with update=true.
+  The function of the SDK is runOracles, and the command is `oracle` of the unified CLI. With update=empty it fills in
+  the empty results, and with update=all it also replaces the ones that differ.
 
-Scenario: every cell matches
+Scenario: every result matches
     Given a table with @oracle:rounding, where every result is the one of the oracle
     When calling oracle
     Then a short message has the number of tables and rows that were checked
     And the command should exit without an error code
 
-Scenario: the source of an oracle changes
-    Given a table of plural rules that matches its oracle, which reads plurals.json
-    When the rule of one language changes in plurals.json
-    And calling oracle
-    Then a short message has the file, the line, the column, the written value and the expected value of each old cell
+Scenario: a result differs
+    Given a table that matched its oracle until <change>
+    When calling oracle
+    Then a short message has the file, the line and the column of each result that differs
+    And it has the value of the table and the value of the oracle, and does not say which one is right
     And the feature file is not changed
     And the command should exit with an error code
+Examples:
+    | change                                                   |
+    | "a rule changed in plurals.json, which the oracle reads" |
+    | "a bug was added to the code under test, which it calls" |
+    | "someone wrote another result in the table"              |
 
-Scenario: update the old cells
-    Given a table with @oracle:rounding, where 2 of 12 results are old
-    When calling oracle with update=true
+Scenario: fill in the empty results
+    Given a table with @oracle:rounding, where one result is empty and another one differs
+    When calling oracle with update=empty
+    Then the empty result is filled in
+    And the one that differs is reported and not changed
+    And the command should exit with an error code
+
+Scenario: replace the results that differ
+    Given a table with @oracle:rounding, where 2 of 12 results differ
+    When calling oracle with update=all
     Then only these 2 cells have new values
-    And a short message has the line, the old value and the new value of each one
+    And a short message has the line, the value before and the value after of each one
     And the command should exit without an error code
-    When calling oracle again
-    Then every cell matches
 
-Scenario: write only the inputs
-    Given a table with @oracle:rounding and a new row with an empty result
-    When calling oracle
-    Then the empty result is reported as an old cell
-    When calling oracle with update=true
-    Then the result of the new row is filled in
+Scenario: written results wait for a person
+    Given a table with @oracle:rounding and an empty result
+    When calling oracle with update=empty
+    Then the table has the tags @oracle:rounding and @unconfirmed
+    When calling oracle again
+    Then a short message says that the results of this table are not confirmed
+    And the command should exit with an error code
+    When a person removes @unconfirmed and oracle is called again
+    Then every result matches
+    And the command should exit without an error code
+
+Scenario: nothing to write
+    Given a table with <tags>, where every result matches
+    When calling oracle with update=all
+    Then the feature file is not changed, and its tags are still <tags>
+Examples:
+    | tags                            |
+    | "@oracle:rounding"              |
+    | "@oracle:rounding @unconfirmed" |
+
+Scenario: unconfirmed results in the other commands
+    Given a table with @unconfirmed whose tests pass
+    When calling gen-report
+    Then its rows are reported as passed, and the report shows @unconfirmed
+    When calling gen-report with tags "not @unconfirmed"
+    Then its rows are not in the report
+
+Scenario: inputs that no row has
+    Given an oracle whose function has inputs { method: ["ceil", "floor", "round"] }
+    And a table that has no row with "round"
+    When calling oracle with update=all
+    Then a short message says that no row has the method "round"
+    And no row is added
+    And this message alone does not make the command exit with an error code
+
+Scenario: the feature file works without this package
+    Given a feature file with @oracle:rounding and @unconfirmed, where the command filled in the results
+    When reading it with the Gherkin parser of Cucumber
+    Then every row has the same values as in the file
+
+Scenario: a team that receives only the feature file
+    Given a feature file with @oracle:rounding and its tests file, in a project without oracle files
+    When calling <command>
+    Then the result is the same as without the tag
+Examples:
+    | command      |
+    | "gen-test"   |
+    | "gen-report" |
 
 Scenario: columns that the oracle does not return
     Given a table with the columns num, method, note and result
     And an oracle that returns result and also reason, which is not in the table
-    When calling oracle with update=true
+    When calling oracle with update=all
     Then only cells of result can change
     And no column is added
 
 Scenario: one table with several result columns
     Given a table with the columns num, ceil and floor
     And an oracle that returns ceil and floor
-    When calling oracle with update=true
-    Then the old cells of both columns have new values
+    When calling oracle with update=all
+    Then the results that differ have new values in both columns
 
-Scenario: the same value in another format is not old
+Scenario: the same value in another format does not differ
     Given the oracle returns <returned>, and the cell is <cell>
-    When calling oracle with update=true
+    When calling oracle with update=all
     Then the feature file is not changed
 Examples:
     | returned       | cell            |
@@ -72,8 +129,8 @@ Examples:
     | NaN            | "0 / 0"         |
 
 Scenario: how a new value is written
-    Given an old cell, and the oracle returns <returned>
-    When calling oracle with update=true
+    Given an empty result, and the oracle returns <returned>
+    When calling oracle with update=empty
     Then the cell is <cell>
 Examples:
     | returned    | cell                                   |
@@ -90,8 +147,8 @@ Examples:
     | new Date(0) | 'new Date("1970-01-01T00:00:00.000Z")' |
 
 Scenario: an update keeps the rest of the file
-    Given a feature file with <layout> and one old cell
-    When calling oracle with update=true
+    Given a table that is already @unconfirmed, with <layout> and one result that differs
+    When calling oracle with update=all
     Then git diff has only <diff>
 Examples:
     | layout                                           | diff                      |
@@ -104,7 +161,7 @@ Examples:
 
 Scenario: tables without an oracle
     Given a scenario with two Examples tables, where only the second one has @oracle:rounding
-    When calling oracle with update=true
+    When calling oracle with update=all
     Then the first table is not checked and not changed
 
 Scenario: no table has an oracle
@@ -153,7 +210,7 @@ Examples:
 
 Scenario: a table that cannot be checked
     Given a table with @oracle:rounding, where <problem>
-    When calling oracle with update=true
+    When calling oracle with update=all
     Then a short message has the file, the line and <reason>
     And this table is not changed, not even its other rows
     And the other tables are still updated
@@ -185,8 +242,9 @@ Examples:
     | "@oracle: on a table"                        | "the name of the oracle is missing" |
 
 Scenario: a part of the tables
-    Given the tables of math/round.feature with @smoke, math/floor.feature and text/trim.feature, which are all old
-    When calling oracle with update=true and <options>
+    Given the tables of math/round.feature with @smoke, math/floor.feature and text/trim.feature
+    And a result that differs in each of them
+    When calling oracle with update=all and <options>
     Then only the tables of <features> are updated
 Examples:
     | options                         | features       |
@@ -195,18 +253,18 @@ Examples:
     | "tags @smoke"                   | "round"        |
 
 Scenario: the tests get the new values
-    Given a table that was updated by its oracle, and a tests file with the old rows in test.each
+    Given a table where the command replaced a result, and a tests file with the rows from before in test.each
     When calling gen-report before gen-test
-    Then the changed row is reported as failed
+    Then the replaced row is reported as failed
     When calling gen-test with the feature file and the tests file as its output
     Then test.each has the new rows, and the steps are not changed
     And gen-report compares the code with the new values
 
 Scenario: only the oracle command runs oracles
-    Given a table with old cells, and an oracle that throws an error
+    Given a table with a result that differs, and an oracle that throws an error
     When calling <command>
     Then the oracle is not called
-    And there is no message about the old cells
+    And there is no message about results that differ
 Examples:
     | command      |
     | "gen-report" |
@@ -215,31 +273,54 @@ Examples:
     | "check"      |
 
 Scenario: gen-doc keeps the oracle of a table
-    Given a feature file with one table that has @oracle:rounding
+    Given a feature file with one table that has @oracle:rounding and @unconfirmed
     When calling gen-doc with the tests file of this feature
-    Then the table still has @oracle:rounding
+    Then the table still has both tags
 
-Scenario: old cells as data
-    Given a table with one old cell, and another one with an oracle that throws an error
+Scenario: differences as data
+    Given a table with a result that differs, an @unconfirmed table, and one with an oracle that throws an error
     When calling runOracles of the SDK
-    Then the result has the path, line, column, written value and expected value of the old cell
-    And the result has the path, line and message of the table that cannot be checked
+    Then the result has the path, the line, the column, the value of the table and the value of the oracle
+    And the result has the path and the line of the unconfirmed table
+    And the result has the path, the line and the message of the table that cannot be checked
     And nothing is printed
 
 Scenario: the web page uses the same oracle
     Given the TestOracle component with the function rounding of math.oracle.ts as its oracle
+    When choosing the inputs on the page and clicking run
+    Then each result is the one that the oracle command expects for the same inputs
+
+Scenario: check a table of a feature file on the page
+    Given the TestOracle component with an oracle
+    When pasting an Examples table with its results and clicking run
+    Then the page has the same rows, and people can still edit them
+    And each result that differs shows the value of the table and the value of the oracle
+
+Scenario: one input fails in a batch
+    Given the TestOracle component with an oracle that throws an error for one of 100 rows
     When clicking run
-    Then each cell of the page has the result that the oracle command expects for the same inputs
+    Then this row shows the message of the error
+    And the other 99 rows show their results
 
 Scenario: copy a table that is ready for the feature file
-    Given the TestOracle component with the function rounding of math.oracle.ts as its oracle
-    When copying the inputs 1.5 and 2.5 with "ceil" and "floor"
-    Then the copied table has the columns num, method and result, and a row for each of the 4 combinations
+    Given the TestOracle component with the oracle rounding, and <confirmed> of its 4 results confirmed by a person
+    When copying the table
+    Then it has <tags> above Examples, a column for each input and result, and a row for each result
     And its text has quotes
-    When pasting it below @oracle:rounding and calling oracle
-    Then every cell matches
+    When pasting it below a scenario and calling oracle
+    Then no result differs
+Examples:
+    | confirmed | tags                            |
+    | 4         | "@oracle:rounding"              |
+    | 3         | "@oracle:rounding @unconfirmed" |
+    | 0         | "@oracle:rounding @unconfirmed" |
+
+Scenario: a confirmed result changes on the page
+    Given a result that a person confirmed on the page
+    When editing an input of its row and clicking run
+    Then this result is not confirmed any more
 
 Scenario: pages made for older versions
     Given the TestOracle component with execute and without an oracle
-    When clicking run and copy
+    When editing the rows, and clicking run and copy
     Then the page and the copied table are the same as in 1.1
