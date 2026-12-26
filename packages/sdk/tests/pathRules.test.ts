@@ -641,6 +641,33 @@ Scenario: ceil
     TIMEOUT
   );
 
+  test.each([
+    { args: 'pathGherkinInput=./docs/features/math.feature' },
+    { args: 'pathGherkinInput=./docs/features' },
+    { args: 'pathGherkinInput=./docs/features/math.feature pathOutput=./out/' }
+  ])(
+    'no tests are generated for a feature with only a summary',
+    async ({ args }) => {
+      //@Given a math.feature that has a summary and no scenarios
+      write('docs/features/math.feature', 'Feature: math\n\n  Rounding and arithmetic rules.\n');
+
+      //@When calling gen-test with <args>
+      const { status, output } = run('gen-test', ...args.split(' '));
+
+      //@Then no file is created
+      expect(output).not.toContain('describe(');
+      expect(fs.existsSync(path.join(cwd, 'tests'))).toBe(false);
+      expect(fs.existsSync(path.join(cwd, 'out'))).toBe(false);
+
+      //@And a short message says that the feature has no scenarios
+      expect(output).toContain('Nothing to generate: docs/features/math.feature has no scenarios.');
+
+      //@And the command should exit without an error code
+      expect(status).toBe(0);
+    },
+    TIMEOUT
+  );
+
   test(
     'two tests files for the same output',
     async () => {
