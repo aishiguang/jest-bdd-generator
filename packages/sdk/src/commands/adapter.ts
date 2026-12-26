@@ -15,13 +15,19 @@ export interface ICommand<Opt, Ret> {
   note?: string;
 }
 
+/** The command as it was typed, i.e. `jbgen report`, or `gen-report`, which has no subcommands. */
+function getCommandName(): string {
+  const name = path.basename(process.argv[1], '.js');
+  return name.startsWith('gen-') ? name : `${name} ${process.argv[2]}`;
+}
+
 function printUsage({
   options,
   note
 }: Pick<ICommand<Record<string, string>, never>, 'options' | 'note'>): void {
   console.log(
     [
-      `Usage: ${path.basename(process.argv[1], '.js')} [option=value ...]`,
+      `Usage: ${getCommandName()} [option=value ...]`,
       '',
       'Options:',
       ...Object.entries(options).map(([name, description]) => `  ${`${name}=`.padEnd(18)}${description}`),

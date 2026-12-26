@@ -11,7 +11,7 @@ export interface IGenDocOptions {
 }
 
 /**
- * Generates and writes a Gherkin feature file from the tests. The `gen-doc` command calls this function.
+ * Generates and writes a Gherkin feature file from the tests. The `jbgen doc` command calls this function.
  * @returns the result for each tests file.
  */
 export async function genDoc(options: IGenDocOptions = {}): Promise<IGeneratedFile[]> {

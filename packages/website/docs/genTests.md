@@ -27,12 +27,12 @@ const ret = generator.generateJestFromGherkin(steps, gherkinSource);
 ## CLI
 You can also use the CLI to generate tests:
 ```bash
-npx gen-test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
+npx jbgen test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
 ```
 
 Without `pathTestsInput`, the tests file has the name of the Gherkin file, in the `./tests` folder. If that file doesn't exist yet, it is created with a blank template for each scenario:
 ```bash
-npx gen-test pathGherkinInput=./docs/features/format.feature
+npx jbgen test pathGherkinInput=./docs/features/format.feature
 # >>> ./tests/format.test.ts
 ```
 If it already exists, its steps are reused. It is not overwritten: the result is printed, or saved to `pathOutput`.

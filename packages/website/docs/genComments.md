@@ -38,7 +38,7 @@ const ret = transpiler.generateComments();
 ## CLI
 You can also generate comments using the CLI:
 ```bash
-npx gen-comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts
+npx jbgen comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts
 ```
 
 ## Web UI

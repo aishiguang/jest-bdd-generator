@@ -73,7 +73,7 @@ function findTests(
 
 /**
  * Generates the tests of a Gherkin feature file. It reuses the steps of all the tests files of the feature. The
- * `gen-test` command calls this function.
+ * `jbgen test` command calls this function.
  * @returns the result for each feature file. It has no `content` when every scenario already has a
  * test, or when the feature has no scenarios.
  */

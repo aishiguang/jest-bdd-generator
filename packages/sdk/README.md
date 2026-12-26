@@ -78,9 +78,9 @@ Features and tests find each other by their name, which is the path inside `./do
 
 Use a folder at any level to run a part of the tree. The reports and generated files keep the same folders:
 ```bash
-npx gen-report                                           # everything
-npx gen-report pathFeatureInput=./docs/features/math     # docs/reports/math/tests-report.html
-npx gen-test pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
+npx jbgen report                                           # everything
+npx jbgen report pathFeatureInput=./docs/features/math     # docs/reports/math/tests-report.html
+npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
 ```
 
 # Requirements
@@ -88,15 +88,29 @@ npx gen-test pathGherkinInput=./docs/features/math       # creates the missing f
 - Jest 24.9 to 30, installed in your project together with the transformer it needs, such as `ts-jest`. Versions before 1.0 included Jest 27 and `ts-jest`. If your project relied on them, run `npm install --save-dev jest ts-jest`, and add `jest-environment-jsdom` if your tests use js-dom.
 - For the web UI only: `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`.
 
+# Commands
+| Command | What it does |
+| --- | --- |
+| `npx jbgen report` | Runs the tests and writes a Cucumber style HTML report |
+| `npx jbgen test` | Generates tests from a feature file |
+| `npx jbgen doc` | Generates a feature file from the tests |
+| `npx jbgen comments` | Adds the step comments to the tests |
+
+`jbgen` is short for `jest-bdd-generator`, and both names do the same. Add `--help` to see the options of a command.
+
+Install the package in your project first, with `npm install --save-dev jest-bdd-generator`. Without it, `npx jbgen` looks for another package with the name `jbgen`, which is not ours. `npx jest-bdd-generator report` always finds this package.
+
+The commands of earlier versions, such as `gen-report`, still work.
+
 # Use it from code
 Everything that the commands do is also a function. The commands only read the options of the command line, call these functions, and print the result, so the options, defaults and path rules are the same:
 
 | Command | Function | Result |
 | --- | --- | --- |
-| `gen-report` | `runTests()` | `false` when a scenario failed |
-| `gen-doc` | `genDoc()` | The generated files |
-| `gen-test` | `genTest()` | The generated files |
-| `gen-comments` | `genComments()` | The generated files |
+| `jbgen report` | `runTests()` | `false` when a scenario failed |
+| `jbgen doc` | `genDoc()` | The generated files |
+| `jbgen test` | `genTest()` | The generated files |
+| `jbgen comments` | `genComments()` | The generated files |
 
 ```ts
 import { genTest } from 'jest-bdd-generator';
@@ -134,7 +148,7 @@ const ret = transpiler.generateComments();
 ```
 
 ```bash
-npx gen-comments pathTestsInput=./tests/format.test.ts  # pathOutput=./generatedTest.ts
+npx jbgen comments pathTestsInput=./tests/format.test.ts  # pathOutput=./generatedTest.ts
 # >>>./generatedTest.ts
 ```
 
@@ -148,7 +162,7 @@ const ret = generator.generateJestFromGherkin(steps, gherkinSource);
 ```
 
 ```bash
-npx gen-test pathTestsInput=./tests/format.test.ts pathGherkinInput=./docs/features/format.feature # pathOutput=./generatedTest.ts
+npx jbgen test pathTestsInput=./tests/format.test.ts pathGherkinInput=./docs/features/format.feature # pathOutput=./generatedTest.ts
 ```
 
 ## 1. Generate Gherkin from DEFINED STEPS
@@ -159,7 +173,7 @@ const transpiler = new JestToGherkin();
 const ret = transpiler.transpile(jestSource, { fileName: 'a.test.ts' }).outputText;
 ```
 ```bash
-npx gen-doc pathTestsInput=./tests/format.test.ts # pathOutput=./doc/features/format.feature
+npx jbgen doc pathTestsInput=./tests/format.test.ts # pathOutput=./doc/features/format.feature
 
 ```
 
@@ -176,6 +190,6 @@ const success = await runTests({
 ```
 
 ```bash
-npx gen-report pathTestsInput=./tests/format.test.ts pathFeatureInput=./docs/features/format.feature
+npx jbgen report pathTestsInput=./tests/format.test.ts pathFeatureInput=./docs/features/format.feature
 #>>> pathOutput DEFAULT ./report.html
 ```

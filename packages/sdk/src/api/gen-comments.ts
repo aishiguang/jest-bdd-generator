@@ -11,7 +11,7 @@ export interface IGenCommentsOptions {
 }
 
 /**
- * Generates the step comments of the tests. The `gen-comments` command calls this function.
+ * Generates the step comments of the tests. The `jbgen comments` command calls this function.
  * @returns the result for each tests file.
  */
 export async function genComments(options: IGenCommentsOptions = {}): Promise<IGeneratedFile[]> {

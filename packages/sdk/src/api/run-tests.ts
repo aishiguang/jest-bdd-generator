@@ -79,7 +79,7 @@ export interface IRunTestsOptions {
 let lastRun: Promise<unknown> = Promise.resolve();
 
 /**
- * Runs the tests of the features, and writes a Cucumber style HTML report. The `gen-report` command calls this
+ * Runs the tests of the features, and writes a Cucumber style HTML report. The `jbgen report` command calls this
  * function. A call waits until the calls before it have ended.
  * @returns whether no scenario failed.
  * @throws {InputError} when an option is not valid.

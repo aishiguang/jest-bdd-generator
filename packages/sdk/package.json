@@ -101,6 +101,7 @@
   },
   "bin": {
     "jest-bdd-generator": "bin/jest-bdd-generator.js",
+    "jbgen": "bin/jbgen.js",
     "gen-report": "bin/gen-report.js",
     "gen-doc": "bin/gen-doc.js",
     "gen-test": "bin/gen-test.js",

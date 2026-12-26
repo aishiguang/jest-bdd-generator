@@ -14,7 +14,7 @@ If you're migrating from an existing project, the API can automatically generate
 ## API Usage
 To generate a Gherkin document from test cases, use the following command:
 ```bash
-npx gen-doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature
+npx jbgen doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature
 ```
 
 In the generated `Examples`, text has quotes, and identifiers and other expressions don't. See [Cells of Examples](./exampleCells.md).

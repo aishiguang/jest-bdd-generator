@@ -72,9 +72,9 @@ Divider lines are not part of Gherkin, so other tools, such as Cucumber or the p
 
 ## When a cell breaks the rule
 
-- `gen-test` stops at a cell that is not valid, such as `hello world`, and tells you its line. No file is written.
-- `gen-test` warns about an identifier that your tests don't have. The generated tests fail until you define or import it.
-- `gen-report` fails a scenario whose cell has no quotes when the tests have the same text as a string, and tells you what to write.
-- `gen-doc` always writes text with quotes, and identifiers and other expressions without them.
+- `jbgen test` stops at a cell that is not valid, such as `hello world`, and tells you its line. No file is written.
+- `jbgen test` warns about an identifier that your tests don't have. The generated tests fail until you define or import it.
+- `jbgen report` fails a scenario whose cell has no quotes when the tests have the same text as a string, and tells you what to write.
+- `jbgen doc` always writes text with quotes, and identifiers and other expressions without them.
 
 A `|` inside a cell is written as `\|`, and a backslash as `\\`, as in every Gherkin table.

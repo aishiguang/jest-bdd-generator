@@ -27,7 +27,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "Add a unified CLI entry with the subcommands report, doc, test and comments",
+      "comment": "Add the command `jbgen`, short for `jest-bdd-generator`, with the subcommands report, doc, test and comments, such as `npx jbgen report`",
       "type": "minor"
     },
     {

@@ -20,9 +20,9 @@ Features and tests find each other by their name, which is the path inside `./do
 
 Use a folder at any level to run a part of the tree. The reports and generated files keep the same folders:
 ```bash
-npx gen-report                                           # everything
-npx gen-report pathFeatureInput=./docs/features/math     # docs/reports/math/tests-report.html
-npx gen-test pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
+npx jbgen report                                           # everything
+npx jbgen report pathFeatureInput=./docs/features/math     # docs/reports/math/tests-report.html
+npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
 ```
 
 The same rules work [from code](./api.md):

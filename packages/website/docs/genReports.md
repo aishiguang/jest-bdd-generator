@@ -8,7 +8,7 @@ title: Report Jest in Cucumber style
 
 Generate an HTML report for a failing test, which includes failure details and call stacks:
   ```bash
-  npx gen-report pathTestsInput=<some.test.ts> pathFeatureInput=<a_gherkin_file.feature>
+  npx jbgen report pathTestsInput=<some.test.ts> pathFeatureInput=<a_gherkin_file.feature>
   ```
   - The above output will be `a_gherkin_file-report.html` saved in the `./docs/reports` folder.
   - The command exits with code 1 when a scenario fails, is undefined or has no Jest result, or when Jest can't run the tests. Steps that are not implemented yet are pending and don't change the exit code. The report is written either way.

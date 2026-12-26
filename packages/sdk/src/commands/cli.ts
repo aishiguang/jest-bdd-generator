@@ -21,13 +21,16 @@ const COMMANDS: Record<string, { description: string; execute: () => Promise<unk
 };
 
 function getUsage(): string {
-  // The name of the `bin` entry, so that this file doesn't depend on how the command is called.
+  // The name of the `bin` entry: `jbgen`, or the full name `jest-bdd-generator`.
   const cliName = path.basename(process.argv[1], '.js');
   return [
     `Usage: ${cliName} <command> [option=value ...]`,
     '',
     'Commands:',
-    ...Object.keys(COMMANDS).map((name) => `  ${name.padEnd(10)}${COMMANDS[name].description}`)
+    ...Object.keys(COMMANDS).map((name) => `  ${name.padEnd(10)}${COMMANDS[name].description}`),
+    '',
+    `Run ${cliName} <command> --help for the options of a command.`,
+    'jbgen is short for jest-bdd-generator.'
   ].join('\n');
 }
 

@@ -7,10 +7,10 @@ Everything that the commands do is also a function. The commands only read the o
 
 | Command | Function | Result |
 | --- | --- | --- |
-| `gen-report` | `runTests()` | `false` when a scenario failed |
-| `gen-doc` | `genDoc()` | The generated files |
-| `gen-test` | `genTest()` | The generated files |
-| `gen-comments` | `genComments()` | The generated files |
+| `jbgen report` | `runTests()` | `false` when a scenario failed |
+| `jbgen doc` | `genDoc()` | The generated files |
+| `jbgen test` | `genTest()` | The generated files |
+| `jbgen comments` | `genComments()` | The generated files |
 
 ```ts
 import { genTest } from 'jest-bdd-generator';
