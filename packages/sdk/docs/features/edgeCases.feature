@@ -116,7 +116,7 @@ Examples:
 
 Scenario: identifier that the tests do not have
     Given a feature file with an identifier in its examples
-    When calling gen-test without a definition in the tests
+    When calling jbgen test without a definition in the tests
     Then a warning names the identifier and how to write it as text
     When calling gen-test with a definition in the tests
     Then there is no warning
