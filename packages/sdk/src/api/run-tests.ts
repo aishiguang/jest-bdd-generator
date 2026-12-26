@@ -12,6 +12,7 @@ import {
   ITree,
   matchTests
 } from '../path-rules';
+import { skipDividerLines } from '../divider-lines';
 import { getRealPath, setMatchedTests } from '../jest-execute/matched-tests';
 
 /** Cucumber reads each path as a glob, where `[id].test.tsx` has another meaning. */
@@ -27,6 +28,13 @@ function forgetModules(files: string[]): void {
   files.forEach((file) => {
     delete require.cache[getRealPath(file)];
   });
+}
+
+/** The Gherkin parser that Cucumber uses, which can be another copy than the one of this package. */
+function loadGherkinOfCucumber(): typeof import('@cucumber/gherkin') {
+  const cucumberFolder = path.dirname(require.resolve('@cucumber/cucumber/api'));
+  const streams = require.resolve('@cucumber/gherkin-streams', { paths: [cucumberFolder] });
+  return require(require.resolve('@cucumber/gherkin', { paths: [path.dirname(streams)] }));
 }
 
 /** The tests files to run for the features. The scenarios find their own tests file when they run. */
@@ -149,6 +157,12 @@ async function runTestsNow(options: IRunTestsOptions): Promise<boolean> {
   // console.log(support); return true;
   // run cucumber, using the support code we loaded already
 
-  const { success } = await runCucumber({ ...runConfiguration, support });
-  return success;
+  // Cucumber reads the feature files itself, and has no option for another parser.
+  const undo = skipDividerLines(loadGherkinOfCucumber().GherkinClassicTokenMatcher.prototype);
+  try {
+    const { success } = await runCucumber({ ...runConfiguration, support });
+    return success;
+  } finally {
+    undo();
+  }
 }

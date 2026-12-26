@@ -55,6 +55,21 @@ describe('Greetings', () => {
 });
 ```
 
+## Divider line under the header
+
+A line of dashes can separate the header from the rows, as in a Markdown table:
+
+```gherkin
+Examples:
+| name    | greeting      |
+| ------- | ------------- |
+| "Ada"   | "Hello Ada"   |
+```
+
+Every command skips it, so it is not an example. The outer pipes are optional (`---|---`), and colons are allowed (`| :--- | ---: |`). Each cell needs at least three characters, and the line needs as many cells as the header. For the text `---`, write `"---"`.
+
+Divider lines are not part of Gherkin, so other tools, such as Cucumber or the plugin of an editor, can report them as mistakes.
+
 ## When a cell breaks the rule
 
 - `gen-test` stops at a cell that is not valid, such as `hello world`, and tells you its line. No file is written.

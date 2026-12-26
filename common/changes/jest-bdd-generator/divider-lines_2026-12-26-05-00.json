@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "A Markdown divider line under the header of `Examples`, such as `| --- | --- |` or `---|---`, is skipped and no longer read as an example or an error",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

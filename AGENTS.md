@@ -6,6 +6,7 @@ This is a rule of the project, and it differs from Cucumber. In every feature fi
 - `"hello"` is text. `hello` is an identifier that the tests have to define or import. Never treat them as the same.
 - An empty cell is `undefined`.
 - A cell that is not a valid expression, such as `hello world`, is an error. Don't guess that it is text.
+- A line of dashes directly under the header, such as `| --- | --- |` or `---|---`, is a divider line and not an example.
 
 Users read the rule in [`packages/website/docs/exampleCells.md`](packages/website/docs/exampleCells.md) and [`packages/sdk/README.md`](packages/sdk/README.md). The code is in [`packages/sdk/src/example-cells.ts`](packages/sdk/src/example-cells.ts), and the scenarios are in [`genReport.feature`](packages/sdk/docs/features/genReport.feature) and [`edgeCases.feature`](packages/sdk/docs/features/edgeCases.feature).
 

@@ -3,6 +3,7 @@ import * as ts from 'typescript';
 import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@cucumber/gherkin';
 import { GherkinDocument, IdGenerator, TableCell /*, PickleStep */ } from '@cucumber/messages';
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
+import { skipDividerLines } from '../divider-lines';
 import { CELL_RULE, isUnknownIdentifier, toExpression } from '../example-cells';
 import { Step } from '../types';
 
@@ -12,6 +13,7 @@ export * from '../types';
 const newId = IdGenerator.incrementing();
 const builder = new AstBuilder(newId);
 const matcher = new GherkinClassicTokenMatcher();
+skipDividerLines(matcher);
 const parser = new Parser(builder, matcher);
 
 /** The source code of a cell of `Examples`. */

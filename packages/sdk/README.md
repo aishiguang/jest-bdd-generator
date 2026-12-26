@@ -46,6 +46,9 @@ Examples:
 | "Ada"   | "Hello Ada"   |
 | visitor | "Hello guest" |
 ```
+
+A Markdown divider line, such as `| --- | --- |` or `---|---`, can be under the header. Every command skips it, and it is not an example.
+
 ```ts
 const visitor = 'guest';
 
