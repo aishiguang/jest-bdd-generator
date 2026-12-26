@@ -125,3 +125,8 @@ Scenario: typing a negative number
     Given a page with a column of numbers
     When typing -1.5 one character after the other
     Then the value is -1.5
+
+Scenario: a website that is rendered on a server
+    Given a server and a browser that load the parts of the page in another order
+    When both render the page
+    Then the elements have the same class names, so the page that a link opens has its styles
