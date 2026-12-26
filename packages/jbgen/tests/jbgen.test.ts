@@ -31,10 +31,9 @@ describe('jbgen, the short name of jest-bdd-generator', () => {
   function installFake(version: string, bins: string[]) {
     const root = 'node_modules/jest-bdd-generator';
     const bin = Object.fromEntries(bins.map((name) => [name, `bin/${name}.js`]));
-    // Like the real package, it does not export its package.json.
-    const exports = { '.': './dist/lib/index.js' };
+    // Like 0.3.1, it exports neither its main file nor its package.json.
+    const exports = { './lib/transpiler': './dist/lib/transpiler/index.js' };
     write(`${root}/package.json`, JSON.stringify({ name: 'jest-bdd-generator', version, bin, exports }));
-    write(`${root}/dist/lib/index.js`, '');
     bins.forEach((name) =>
       write(
         `${root}/bin/${name}.js`,
@@ -113,8 +112,9 @@ describe('jbgen, the short name of jest-bdd-generator', () => {
       'Feature: math\n\nScenario: add numbers\n  Given a number\n  Then the sum is 2\n'
     );
     write(
-      'tests/math.test.js',
-      `describe('math', () => {
+      'tests/math.test.ts',
+      `// @ts-nocheck
+      describe('math', () => {
         test('add numbers', async () => {
           //@Given a number
           const num = 1;
@@ -129,7 +129,7 @@ describe('jbgen, the short name of jest-bdd-generator', () => {
     const { output } = jbgen([
       'report',
       'pathFeatureInput=./docs/features/math.feature',
-      'pathTestsInput=./tests/math.test.js',
+      'pathTestsInput=./tests/math.test.ts',
       'pathOutput=./docs/reports/math.html'
     ]);
 
