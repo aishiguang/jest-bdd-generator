@@ -187,6 +187,18 @@ Scenario: gen-test when only a folder of tests exists
     Then no file is created
     And a short message says that every scenario has a test
 
+Scenario: no tests are generated for a feature with only a summary
+    Given a math.feature that has a summary and no scenarios
+    When calling gen-test with <args>
+    Then no file is created
+    And a short message says that the feature has no scenarios
+    And the command should exit without an error code
+Examples:
+    | args                                                              |
+    | "pathGherkinInput=./docs/features/math.feature"                   |
+    | "pathGherkinInput=./docs/features"                                |
+    | "pathGherkinInput=./docs/features/math.feature pathOutput=./out/" |
+
 Scenario: two tests files for the same output
     Given the tests files math.test.ts and math.test.tsx
     When calling gen-doc with the tests folder
