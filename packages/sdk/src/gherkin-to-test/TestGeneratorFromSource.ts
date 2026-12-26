@@ -59,16 +59,20 @@ function isPartOf(statement: ts.Node, others: Set<ts.Node>): boolean {
   return false;
 }
 
-/** The code of a test before its first step, or around it, such as `try { //@Given ...`. */
-function getLeadingStatements(steps: Step[], scenarioName?: string): ts.Statement[] {
-  const scenario = steps.find((s) => s.key === 'Scenario' && s.value === scenarioName);
-  const firstStep = steps.find((s) => isStep(s) && s.parent === scenarioName);
-  if (!scenario || !firstStep) {
-    return [];
-  }
-  return [...new Set(scenario.sourceCode?.statements ?? [])].filter(
-    (statement) => statement.getStart() < firstStep.pos.start.pos
+/**
+ * The code of a test before its first step comment, or around it, such as `try { //@Given ...`. It is all the code when
+ * the test has no step comments.
+ */
+function getLeadingStatements(steps: Step[], scenario: Step | undefined): ts.Statement[] {
+  const firstStep = steps.find((s) => isStep(s) && s.sourceCode && s.parent === scenario?.value);
+  return [...new Set(scenario?.sourceCode?.statements ?? [])].filter(
+    (statement) => !firstStep || statement.getStart() < firstStep.pos.start.pos
   );
+}
+
+/** Adds the code of the next step. A comment at the end of a line, such as `a(); // why`, is at the start of that code. */
+function joinCode(code: string, next: string): string {
+  return /^[ \t]*\/\/(?!@)/.test(next) ? `${code}${next}` : `${code}\n${next}`;
 }
 
 function isStep({ key }: Step): boolean {
@@ -176,39 +180,61 @@ export class TestGeneratorFromSource {
       .map((p) => {
         let lastKeyword: string | undefined;
         const usedStatements = new Set<ts.Node>();
-        const leadingStatements = getLeadingStatements(steps, p.scenario?.name);
+        const ownScenario = steps.find((s) => s.key === 'Scenario' && s.value === p.scenario?.name);
+        const leadingStatements = getLeadingStatements(steps, ownScenario);
         leadingStatements.forEach((a) => usedStatements.add(a));
-        const leadingCode = leadingStatements.map((a) => a.getFullText()).join('');
-        const sourceSteps = p.scenario?.steps
-          .map((pStep) => {
-            const criteria = normalizeStepText(pStep.text);
-            const keyword = ['And ', 'But ', '* '].includes(pStep.keyword)
-              ? (lastKeyword ?? 'Given ')
-              : pStep.keyword;
-            lastKeyword = keyword;
+        const leadingCode = [
+          ...leadingStatements.map((a) => a.getFullText()),
+          ownScenario?.sourceCode?.comment ?? ''
+        ].join('');
 
-            const source = knownSteps.find(
-              (s) => normalizeStepText(s.value) === criteria && s.parent === p.scenario?.name
-            ); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
-            if (source?.sourceCode) {
-              const { statements: ownStatements = [], comment = '' } = source.sourceCode;
-              const newStatements = ownStatements.filter((a) => !isPartOf(a, usedStatements));
-              newStatements.forEach((a) => usedStatements.add(a));
-              return [
-                // `//@${source.key} ${source.value}`,
-                // `  // import [${source.sourceCode?.imports}]`,
-                // `  // export [${source.sourceCode?.exports}]`,
-                `  ${newStatements.map((a) => a.getFullText()).join('')}${comment}`,
-                ...(source.isPending ? TODO : [])
-              ].join('\n');
+        const planSteps = (p.scenario?.steps ?? []).map((pStep) => {
+          const criteria = normalizeStepText(pStep.text);
+          const keyword = ['And ', 'But ', '* '].includes(pStep.keyword)
+            ? (lastKeyword ?? 'Given ')
+            : pStep.keyword;
+          lastKeyword = keyword;
+          const source = knownSteps.find(
+            (s) => normalizeStepText(s.value) === criteria && s.parent === p.scenario?.name
+          );
+          if (!source?.sourceCode) {
+            return { pStep, criteria, keyword, source };
+          }
+          const { statements: ownStatements = [], comment = '' } = source.sourceCode;
+          const newStatements = ownStatements.filter((a) => !isPartOf(a, usedStatements));
+          newStatements.forEach((a) => usedStatements.add(a));
+          const code = [
+            `${newStatements.map((a) => a.getFullText()).join('')}${comment}`,
+            ...(source.isPending ? TODO : [])
+          ].join('\n');
+          return { pStep, criteria, keyword, source, code };
+        });
+        // The code that the test already has. It can have the comments of an earlier call.
+        const ownCode = [leadingCode, ...planSteps.map(({ code }) => code ?? '')].join('\n');
+
+        const sourceSteps = planSteps
+          .flatMap(({ pStep, criteria, keyword, source, code }) => {
+            if (code !== undefined) {
+              return code;
+            }
+            const isInOwnCode =
+              source &&
+              [...usedStatements].some((a) => a.pos <= source.pos.start.pos && a.end >= source.pos.end.pos);
+            if (isInOwnCode) {
+              // An assertion without a step comment, which is a step in the feature files of `jbgen doc`.
+              return [];
             }
 
             const sourceInOtherScenario = knownSteps.find(
               (s) =>
                 normalizeStepText(s.value) === criteria &&
                 (s.sourceCode?.statements?.length || !s.sourceCode?.comment)
-            ); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
+            );
             if (sourceInOtherScenario) {
+              const title = escapeComment(`FOUND: @${keyword}${pStep.text}`);
+              if (ownCode.split('\n').some((line) => line.replace(/^[\s*]+/, '').trimEnd() === title)) {
+                return [];
+              }
               const comment = [
                 `*     FOUND: @${keyword}${pStep.text}`,
                 `*     FROM: (Scenario)${sourceInOtherScenario.parent} - [Step]${sourceInOtherScenario.key} ${sourceInOtherScenario.value}`,
@@ -224,7 +250,7 @@ export class TestGeneratorFromSource {
 
             return [`//@${keyword}${pStep.text}`, ...TODO].join('    \n');
           })
-          .join('\n');
+          .reduce(joinCode, leadingCode);
 
         let fnTitle = 'test';
         let sourceParams: string[] = [];
@@ -262,7 +288,7 @@ export class TestGeneratorFromSource {
           });
         }
         const fnParams = sourceParams.length > 0 ? `{ ${sourceParams} }` : '';
-        return `${fnTitle}(${JSON.stringify(p.scenario?.name)}, async (${fnParams}) => {${leadingCode}\n${sourceSteps}\n});`;
+        return `${fnTitle}(${JSON.stringify(p.scenario?.name)}, async (${fnParams}) => {${sourceSteps}\n});`;
       })
       .join('\n');
 
