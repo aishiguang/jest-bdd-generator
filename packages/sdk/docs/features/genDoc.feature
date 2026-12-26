@@ -54,7 +54,14 @@ Scenario: feature file that would not be valid
     Given a tests file with two features, which Gherkin does not allow, and a written feature file
     When calling gen-doc
     Then the feature file is not overwritten
-    And a short message has the line of the mistake
+    And a short message says that the file has 2 describe() blocks and a feature file can only have one Feature
+    And the command should exit with an error code
+
+Scenario: describe() inside of another one
+    Given a tests file with a describe() inside of another one, and a written feature file
+    When calling gen-doc
+    Then the feature file is not overwritten
+    And a short message says that the file has 2 describe() blocks and a feature file can only have one Feature
     And the command should exit with an error code
 
 Scenario: new feature file that is not valid
