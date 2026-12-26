@@ -9,6 +9,16 @@
       "packageName": "jest-bdd-generator",
       "comment": "gen-doc writes assertions and examples of several lines in one line, so that the feature file is valid. It does not replace a feature file with one that Gherkin can't read",
       "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-doc writes the assertions of promises, such as `await expect(...)` and `return expect(...)`",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report shows which assertion of a feature file from gen-doc fails, instead of always the first one",
+      "type": "patch"
     }
   ],
   "packageName": "jest-bdd-generator"

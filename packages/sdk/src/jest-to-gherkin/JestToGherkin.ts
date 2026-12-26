@@ -104,10 +104,10 @@ export class JestToGherkin extends Transpile {
             {
               keyword: 'expect',
               arguments: [],
-              onCall: (call) => {
+              onCall: (call, statement) => {
                 this.output.push({
                   key: 'Then',
-                  value: toSingleLine(call.parent),
+                  value: toSingleLine(statement),
                   pos: {
                     start: this.parsePosition(call.pos),
                     end: this.parsePosition(call.end)

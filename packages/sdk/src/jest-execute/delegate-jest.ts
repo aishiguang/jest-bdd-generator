@@ -386,7 +386,7 @@ export class DelegateJest {
         if (!delegate.isFailedInSteps(jestMappedResult.failureMessages, this.jest.parent)) {
           // No step is to blame, so the first one that runs reports the failure.
           throw errorBuilder(jestMappedResult.failureMessages[0]);
-        } else if (stepInScenario.host) {
+        } else {
           for (let idxMsg = 0; idxMsg < jestMappedResult.failureMessages.length; idxMsg++) {
             const status = delegate.traceErrorFromMessage(
               jestMappedResult.failureMessages[idxMsg],

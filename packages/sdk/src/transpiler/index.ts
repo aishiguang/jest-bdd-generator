@@ -84,13 +84,22 @@ function searchCallName(node: ISearchableExpression): string | string[] | void {
   }
 }
 
+/** The call of a statement: `a();`, `await a();`, `return a();` or `return await a();`. */
+function getCallOfStatement(node: ts.Node): ts.CallExpression | undefined {
+  if (!ts.isExpressionStatement(node) && !ts.isReturnStatement(node)) {
+    return undefined;
+  }
+  const { expression } = node;
+  const awaited = expression && ts.isAwaitExpression(expression) ? expression.expression : expression;
+  return awaited && ts.isCallExpression(awaited) ? awaited : undefined;
+}
+
 function traverseArguments(
   arrArgsMap: ISearchCallSchema[0],
   callExpression: ts.CallExpression,
   context: ts.TransformationContext
 ): void {
   const contextCallExpression = {} as IArgumentsSearchContext;
-  arrArgsMap.onCall?.(callExpression);
   for (let argIndex = 0; argIndex < arrArgsMap.arguments.length; argIndex++) {
     const argMapTo = arrArgsMap.arguments[argIndex];
     // `undefined` for test.todo('...'), test.each`...` and code with syntax errors.
@@ -117,8 +126,8 @@ function traverseChildren(
   ts.visitEachChild(
     node,
     (subNode) => {
-      if (ts.isExpressionStatement(subNode) && ts.isCallExpression(subNode.expression)) {
-        const callExpression = subNode.expression;
+      const callExpression = getCallOfStatement(subNode);
+      if (callExpression) {
         const name = searchCallName(callExpression.expression as ISearchableExpression);
         for (let i = 0; i < signatures.length; i++) {
           const arrArgsMap = signatures[i];
@@ -128,6 +137,7 @@ function traverseChildren(
 
           if (name === arrArgsMap.keyword) {
             // there is a match
+            arrArgsMap.onCall?.(callExpression, subNode);
             traverseArguments(arrArgsMap, callExpression, context);
 
             if (arrArgsMap.chain) {
@@ -198,7 +208,7 @@ export type IArgumentsSearchContext = {
 export type ISearchExpressionSchema = {
   keyword: string;
   /** Called once for each call, also when it has no arguments. */
-  onCall?: (callExpression: ts.CallExpression) => void;
+  onCall?: (callExpression: ts.CallExpression, statement: ts.Node) => void;
   arguments: { callback?: ICallbackOnFunctionExpression; searchCallSchema?: ISearchCallSchema }[];
   chain?: ISearchCallSchema;
 };
