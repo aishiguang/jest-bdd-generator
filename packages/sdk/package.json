@@ -51,7 +51,7 @@
     "build:watch": "modern build -w",
     "build:test": "npx gen-test pathTestsinput=./tests/generateTests.test.ts pathGherkinInput=./docs/features/generateTests.feature pathOutput=./tests/generateTests.test.ts",
     "dev": "modern dev",
-    "test": "npx jest generateTests changelog_1_x genReport edgeCases pathRules andSteps sdkApi dividerLines genDoc escapedSteps largerProjects reportAgreesWithJest",
+    "test": "npx jest generateTests changelog_1_x genReport edgeCases pathRules andSteps sdkApi dividerLines genDoc escapedSteps largerProjects reportAgreesWithJest repeatedGenTest",
     "test:publish": "npx jest publish",
     "doc": "ts-node tools/export-api-doc ",
     "lint": "eslint .",
