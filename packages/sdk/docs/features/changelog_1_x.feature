@@ -68,20 +68,38 @@ Scenario: reporting with gen-report fails
 
 Scenario: unified CLI entry
     Given a project that uses jest-bdd-generator
-    When running the unified CLI entry with <subcommand>
+    When running <command> with <subcommand>
     Then the output has <expected>
 Examples:
-    | subcommand | expected                |
-    | "report"   | "1 scenario (1 passed)" |
-    | "doc"      | "Feature: math"         |
-    | "test"     | "describe("             |
-    | "comments" | "//@Given a number"     |
+    | command              | subcommand | expected                |
+    | "jbgen"              | "report"   | "1 scenario (1 passed)" |
+    | "jbgen"              | "doc"      | "Feature: math"         |
+    | "jbgen"              | "test"     | "describe("             |
+    | "jbgen"              | "comments" | "//@Given a number"     |
+    | "jest-bdd-generator" | "report"   | "1 scenario (1 passed)" |
+    | "jest-bdd-generator" | "doc"      | "Feature: math"         |
+    | "jest-bdd-generator" | "test"     | "describe("             |
+    | "jest-bdd-generator" | "comments" | "//@Given a number"     |
 
 Scenario: unified CLI entry with an unknown subcommand
     Given a project that uses jest-bdd-generator
-    When running the unified CLI entry with an unknown subcommand
+    When running <command> with an unknown subcommand
     Then the available subcommands are listed
     And the command should exit with an error code
+Examples:
+    | command              |
+    | "jbgen"              |
+    | "jest-bdd-generator" |
+
+Scenario: help of the unified CLI entry
+    Given a project that uses jest-bdd-generator
+    When running <command> with --help, and its subcommand report with --help
+    Then the first help lists the subcommands, and says that jbgen is short for jest-bdd-generator
+    And the second help shows <usage> and the options of report
+Examples:
+    | command              | usage                              |
+    | "jbgen"              | "Usage: jbgen report"              |
+    | "jest-bdd-generator" | "Usage: jest-bdd-generator report" |
 
 Scenario: updating to 1.x in a project with an older Jest
     Given a project that uses Jest <version>
