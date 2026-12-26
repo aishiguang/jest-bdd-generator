@@ -12,11 +12,21 @@ import {
   ITree,
   matchTests
 } from '../path-rules';
-import { setMatchedTests } from '../jest-execute/matched-tests';
+import { getRealPath, setMatchedTests } from '../jest-execute/matched-tests';
 
 /** Cucumber reads each path as a glob, where `[id].test.tsx` has another meaning. */
 function toGlob(fullPath: string): string {
   return fullPath.replace(/\[/g, '[[]');
+}
+
+/**
+ * Node.js runs a file only the first time that it is required. The steps are registered when these files run, so they
+ * have to run again in each call of `runTests`.
+ */
+function forgetModules(files: string[]): void {
+  files.forEach((file) => {
+    delete require.cache[getRealPath(file)];
+  });
 }
 
 /** The tests files to run for the features. The scenarios find their own tests file when they run. */
@@ -54,13 +64,22 @@ export interface IRunTestsOptions {
   scenario?: string[];
 }
 
+/** The last call of `runTests`. Cucumber keeps the steps in one global list, so only one call can run at a time. */
+let lastRun: Promise<unknown> = Promise.resolve();
+
 /**
  * Runs the tests of the features, and writes a Cucumber style HTML report. The `gen-report` command calls this
- * function.
+ * function. A call waits until the calls before it have ended.
  * @returns whether no scenario failed.
  * @throws {InputError} when an option is not valid.
  */
 export async function runTests(options: IRunTestsOptions = {}): Promise<boolean> {
+  const run = lastRun.then(() => runTestsNow(options));
+  lastRun = run.catch(() => undefined);
+  return run;
+}
+
+async function runTestsNow(options: IRunTestsOptions): Promise<boolean> {
   const pathFeatureInput = path.resolve(options.pathFeatureInput || getDefaultFeaturesFolder());
   const pathTestsInput = path.resolve(options.pathTestsInput || getDefaultTestsFolder());
   const reportsFolder = path.resolve(options.pathOutput || './docs/reports');
@@ -83,7 +102,8 @@ export async function runTests(options: IRunTestsOptions = {}): Promise<boolean>
 
   runConfiguration.sources.paths =
     features.files.length > 0 ? features.files.map((file) => toGlob(file.path)) : [pathFeatureInput];
-  runConfiguration.support.requirePaths = findTests(features, tests).map(toGlob);
+  const testsFiles = findTests(features, tests);
+  runConfiguration.support.requirePaths = testsFiles.map(toGlob);
   const reportName = features.isFolder
     ? path.basename(tests.isFolder ? tests.givenFolder : tests.files[0].path)
     : path.basename(pathFeatureInput).replace(/\.feature$/, '');
@@ -110,11 +130,14 @@ export async function runTests(options: IRunTestsOptions = {}): Promise<boolean>
     runConfiguration.formats.files[path.join(pathOutput, key)] = filesFormats[key];
   });
 
-  if (runConfiguration.support.requirePaths.length) {
-    runConfiguration.support.requirePaths.push(
-      path.join(__dirname, `../jest-execute/register-delegates${path.extname(__filename)}`)
-    );
+  const [delegateJest, registerDelegates] = ['delegate-jest', 'register-delegates'].map((name) =>
+    path.join(__dirname, `../jest-execute/${name}${path.extname(__filename)}`)
+  );
+  if (testsFiles.length > 0) {
+    runConfiguration.support.requirePaths.push(registerDelegates);
   }
+  // `delegate-jest` collects the steps and examples of the tests files, so it also has to start again.
+  forgetModules([...testsFiles, delegateJest, registerDelegates]);
 
   // Steps that are not implemented yet are pending in the report, but only failures fail the run.
   runConfiguration.runtime.strict = false;
