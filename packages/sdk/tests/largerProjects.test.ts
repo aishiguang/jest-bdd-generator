@@ -337,7 +337,7 @@ describe('post', () => {
     let cards = 1;
     if (cards > 0) {
       //@When it is sent
-      cards -= 1;
+      cards -= 1; // one less
     }
     const left = cards;
 
@@ -353,6 +353,7 @@ describe('post', () => {
 
       //@Then the generated tests have the code of the step only once
       expect(generated.match(/cards -= 1/g)).toHaveLength(1);
+      expect(generated.match(/one less/g)).toHaveLength(1);
       expect(generated.match(/const left/g)).toHaveLength(1);
 
       //@And they still pass

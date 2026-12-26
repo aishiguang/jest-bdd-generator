@@ -265,7 +265,7 @@ export class Transpile {
   public get steps(): Step[] {
     return this.output.map((s) => {
       const { key, value, host, parent, pos, examples, codeColumns } = s;
-      const isPending = s.sourceCode?.statements?.some(isReturnPending) || undefined;
+      const isPending = s.isPending || s.sourceCode?.statements?.some(isReturnPending) || undefined;
       return { key, value, host, parent, pos, examples, codeColumns, isPending };
     });
   }
@@ -507,7 +507,21 @@ export class Transpile {
   getComments(block: ts.Block, _lastItem?: Step): Transpile['output'] {
     const ret: Transpile['output'] = [];
     let lastItem = _lastItem;
+    const isIfBlock = ts.isIfStatement(block.parent);
+    // Nothing is tested yet when a test has only comments.
+    const isEmptyTest = block.statements.length === 0 && !isIfBlock;
     const addSteps = (commentsPos: number, end: number, hasCode: boolean): void => {
+      // The start of the comments of the current step, when no code follows them. The ones in an `if` block are a part
+      // of its code.
+      let start = commentsPos;
+      const addComments = (endOfComments: number): void => {
+        const step = ret[ret.length - 1] ?? lastItem;
+        const comment = this.input.substring(start, endOfComments).trimEnd();
+        if (!hasCode && !isIfBlock && comment && step?.sourceCode) {
+          step.sourceCode.comment = comment;
+        }
+        start = endOfComments;
+      };
       ts.getLeadingCommentRanges(this.input, commentsPos)?.forEach((range) => {
         const strComment = this.input.substring(range.pos, range.end);
         const keywords = strComment.match(/^\s*?\/\/\s*?@(When|Then|Given|And|But|\*) (.+[^\s])\s*?$/);
@@ -515,6 +529,7 @@ export class Transpile {
           return;
         }
 
+        addComments(range.pos);
         const keyword = keywords[1];
         const isConjunction = keyword === 'And' || keyword === 'But' || keyword === '*';
         const previousKey = (ret[ret.length - 1] ?? lastItem)?.key;
@@ -531,11 +546,12 @@ export class Transpile {
             fullText: '',
             imports: [],
             exports: [],
-            statements: [],
-            comment: hasCode ? undefined : strComment
-          }
+            statements: []
+          },
+          isPending: isEmptyTest || undefined
         });
       });
+      addComments(end);
     };
     block.statements.forEach((fnHandler) => {
       addSteps(fnHandler.getFullStart(), fnHandler.end, true);
@@ -569,7 +585,7 @@ export class Transpile {
       }
     });
     // The comments after the last statement have no code.
-    addSteps(block.statements.length > 0 ? block.statements.end : block.getStart() + 1, block.end, false);
+    addSteps(block.statements.length > 0 ? block.statements.end : block.getStart() + 1, block.end - 1, false);
     return ret.flat();
   }
 

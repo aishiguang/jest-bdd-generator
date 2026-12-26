@@ -86,7 +86,7 @@ export type IStep = {
      */
     statements?: ts.Statement[];
     /**
-     * The step comment, when no code follows it.
+     * The comments after the last statement. They start with the step comment when the step has no code.
      */
     comment?: string;
   };

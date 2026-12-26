@@ -46,6 +46,9 @@ function toVariableName(column: string): string {
   return isReserved ? `_${name}` : name;
 }
 
+/** The code of a step that is not implemented yet. */
+const TODO = [`  // TODO: implement assertions here;`, `  return 'pending';`, ``];
+
 /** Whether a statement is a part of one of the others, such as the code in an `if` block. */
 function isPartOf(statement: ts.Node, others: Set<ts.Node>): boolean {
   for (let node = statement.parent as ts.Node | undefined; node; node = node.parent as ts.Node | undefined) {
@@ -169,20 +172,23 @@ export class TestGeneratorFromSource {
               (s) => normalizeStepText(s.value) === criteria && s.parent === p.scenario?.name
             ); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (source?.sourceCode) {
-              const { statements: ownStatements = [], comment } = source.sourceCode;
+              const { statements: ownStatements = [], comment = '' } = source.sourceCode;
               const newStatements = ownStatements.filter((a) => !isPartOf(a, usedStatements));
               newStatements.forEach((a) => usedStatements.add(a));
-              return comment
-                ? `  ${comment}`
-                : [
-                    // `//@${source.key} ${source.value}`,
-                    // `  // import [${source.sourceCode?.imports}]`,
-                    // `  // export [${source.sourceCode?.exports}]`,
-                    `  ${newStatements.map((a) => a.getFullText()).join('')}`
-                  ].join('');
+              return [
+                // `//@${source.key} ${source.value}`,
+                // `  // import [${source.sourceCode?.imports}]`,
+                // `  // export [${source.sourceCode?.exports}]`,
+                `  ${newStatements.map((a) => a.getFullText()).join('')}${comment}`,
+                ...(source.isPending ? TODO : [])
+              ].join('\n');
             }
 
-            const sourceInOtherScenario = knownSteps.find((s) => normalizeStepText(s.value) === criteria); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
+            const sourceInOtherScenario = knownSteps.find(
+              (s) =>
+                normalizeStepText(s.value) === criteria &&
+                (s.sourceCode?.statements?.length || !s.sourceCode?.comment)
+            ); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (sourceInOtherScenario) {
               const comment = [
                 `*     FOUND: @${keyword}${pStep.text}`,
@@ -197,12 +203,7 @@ export class TestGeneratorFromSource {
               return `/**\n${escapeComment(comment)}\n*/`;
             }
 
-            return [
-              `//@${keyword}${pStep.text}`,
-              `  // TODO: implement assertions here;`,
-              `  return 'pending';`,
-              ``
-            ].join('    \n');
+            return [`//@${keyword}${pStep.text}`, ...TODO].join('    \n');
           })
           .join('\n');
 

@@ -12,7 +12,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "A step comment at the end of a test, with no code after it, is a step in all commands",
+      "comment": "A step comment at the end of a test, with no code after it, is a step in all commands. A test with step comments and no code at all is pending",
       "type": "minor"
     },
     {
