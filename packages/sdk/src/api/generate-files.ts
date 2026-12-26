@@ -18,6 +18,8 @@ export interface IGeneratedFile {
   content?: string;
   /** The file where the code is written, or nothing when it is only returned. */
   pathOutput?: string;
+  /** Why there is nothing to generate, when there is no `content`. */
+  reason?: string;
   warnings: string[];
 }
 
@@ -42,7 +44,7 @@ export interface IGenerator<Opt extends IPathOptions> {
     options: Opt,
     root: string,
     warn: (message: string) => void
-  ) => Promise<Pick<IGeneratedFile, 'content' | 'pathOutput'>>;
+  ) => Promise<Pick<IGeneratedFile, 'content' | 'pathOutput' | 'reason'>>;
   /** The options to use when they are not specified. */
   getDefaultOptions: (specified: Partial<Opt>) => Partial<Opt>;
   inputs: Record<string, IInputPath>;
@@ -208,6 +210,9 @@ export async function generateFiles<Opt extends IPathOptions>(
     try {
       const result = await generator.execute(fileOptions, root, (message) => warnings.push(message));
       const file: IGeneratedFile = { pathInput: inputFile, content: result.content, warnings };
+      if (result.reason) {
+        file.reason = result.reason;
+      }
       const target = fileOptions.pathOutput ?? result.pathOutput;
       if (target && result.content !== undefined) {
         fs.mkdirSync(path.dirname(target), { recursive: true });

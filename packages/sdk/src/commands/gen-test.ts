@@ -1,4 +1,3 @@
-import { formatPath } from '../api/errors';
 import { CELL_RULE } from '../example-cells';
 import { genTest, IGeneratedFile, IGenTestOptions } from '../index';
 import { printFiles, run } from './adapter';
@@ -15,7 +14,7 @@ void run<IGenTestOptions, IGeneratedFile[]>({
     files.forEach((file) => {
       printFiles([file]);
       if (file.content === undefined) {
-        console.log(`Nothing to generate: every scenario of ${formatPath(file.pathInput)} has a test.`);
+        console.log(`Nothing to generate: ${file.reason}`);
       } else if (file.pathOutput && !options.pathOutput) {
         console.log(`Generated ${file.pathOutput}`);
       }

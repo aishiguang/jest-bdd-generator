@@ -8,11 +8,12 @@ import {
   getDefaultFeaturesFolder,
   getDefaultTestsFolder,
   getTestsPath,
+  hasScenarios,
   listFiles,
   matchTests,
   TESTS_EXTENSIONS
 } from '../path-rules';
-import { InputError } from './errors';
+import { formatPath, InputError } from './errors';
 import { generateFiles, IGeneratedFile, warnAboutSyntaxErrors } from './generate-files';
 
 export interface IGenTestOptions {
@@ -73,7 +74,8 @@ function findTests(
 /**
  * Generates the tests of a Gherkin feature file. It reuses the steps of all the tests files of the feature. The
  * `gen-test` command calls this function.
- * @returns the result for each feature file. It has no `content` when every scenario already has a test.
+ * @returns the result for each feature file. It has no `content` when every scenario already has a
+ * test, or when the feature has no scenarios.
  */
 export async function genTest(options: IGenTestOptions = {}): Promise<IGeneratedFile[]> {
   return generateFiles<IFileOptions>(
@@ -96,10 +98,14 @@ export async function genTest(options: IGenTestOptions = {}): Promise<IGenerated
           )
         );
         if (content === '') {
-          return {};
+          return { reason: `every scenario of ${formatPath(fileOptions.pathGherkinInput)} has a test.` };
         }
         if (!content) {
           throw new InputError('There is no Feature in this file.');
+        }
+        if (!hasScenarios(fileOptions.pathGherkinInput)) {
+          // Jest fails on a tests file without tests.
+          return { reason: `${formatPath(fileOptions.pathGherkinInput)} has no scenarios.` };
         }
         return { content, pathOutput: fs.existsSync(main) ? undefined : main };
       },
