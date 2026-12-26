@@ -275,6 +275,37 @@ describe('path rules for features and tests', () => {
     TIMEOUT
   );
 
+  test.each([
+    { path: 'docs/features', scenarios: 'round, floor' },
+    { path: 'docs/features/math/round.feature', scenarios: 'round' }
+  ])(
+    'a feature with only a summary does not take the tests of the features below it',
+    async ({ path: pathFeatureInput, scenarios }) => {
+      const count = splitList(scenarios).length;
+
+      //@Given the feature files math/round.feature and math/floor.feature
+      writeFeature('math/round.feature', { name: 'round' });
+      writeFeature('math/floor.feature', { name: 'floor' });
+
+      //@And one tests file tests/math.test.ts with all of their scenarios
+      writeTests('math.test.ts', { name: 'round' }, { name: 'floor' });
+
+      //@When adding a math.feature that has a summary and no scenarios
+      write('docs/features/math.feature', 'Feature: math\n\n  Rounding and arithmetic rules.\n');
+
+      //@And calling gen-report with <path>
+      const { status, output } = run('gen-report', `pathFeatureInput=./${pathFeatureInput}`);
+
+      //@Then <scenarios> are still reported as passed
+      expect(output).toMatch(new RegExp(`${count} scenarios? \\(${count} passed\\)`));
+      expect(status).toBe(0);
+
+      //@And there is no warning that math.feature has no tests
+      expect(output).not.toContain('has no tests');
+    },
+    TIMEOUT
+  );
+
   test(
     'the closest name also counts when several files have the scenario',
     async () => {
