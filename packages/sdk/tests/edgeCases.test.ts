@@ -385,8 +385,8 @@ describe('commands do not crash on unusual input', () => {
         'Feature: math\n\nScenario Outline: add\n  Given a number\n\nExamples:\n| a | b | c |\n| hello | undefined | Math |\n'
       );
 
-      //@When calling gen-test without a definition in the tests
-      const { status, output } = run('gen-test', 'pathGherkinInput=./docs/features/math.feature');
+      //@When calling jbgen test without a definition in the tests
+      const { status, output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
       expect(status).toBe(0);
 
       //@Then a warning names the identifier and how to write it as text

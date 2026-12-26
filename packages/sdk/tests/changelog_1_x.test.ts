@@ -69,7 +69,7 @@ describe('update to 1.x', () => {
       [path.join(SDK_ROOT, packageJson.bin[bin]), ...args],
       { cwd }
     );
-    return { status, output: `${stdout}${stderr}` };
+    return { status, output: `${stdout}${stderr}`, stdout: `${stdout}`, stderr: `${stderr}` };
   }
 
   /** The steps of an HTML report, in order, each with the message of its result. */
@@ -481,6 +481,63 @@ exports.runCLI = (...args) => {
     expect(helpOfReport.output).toContain('pathFeatureInput=');
     expect([help.status, helpOfReport.status]).toEqual([0, 0]);
   });
+
+  test.each([
+    { old: 'gen-report', new: 'jbgen report' },
+    { old: 'gen-doc', new: 'jbgen doc' },
+    { old: 'gen-test', new: 'jbgen test' },
+    { old: 'gen-comments', new: 'jbgen comments' }
+  ])(
+    'old command names',
+    async ({ old: oldName, new: newName }) => {
+      //@Given a project that uses jest-bdd-generator
+      write('docs/features/math.feature', MATH_FEATURE);
+      write('tests/math.test.ts', MATH_TEST);
+
+      //@When running <old> and <new> with the same options
+      const args =
+        {
+          'gen-report': ['pathFeatureInput=./docs/features/math.feature'],
+          'gen-test': ['pathGherkinInput=./docs/features/math.feature']
+        }[oldName] ?? [];
+      const old = runBin(oldName, ...args);
+      const current = runBin('jbgen', ...newName.split(' ').slice(1), ...args);
+
+      //@Then both have the same standard output and exit code
+      const withoutTimes = (text: string) => text.replace(/\d+m[\d.]+s/g, '');
+      expect(withoutTimes(old.stdout)).toBe(withoutTimes(current.stdout));
+      expect([old.status, current.status]).toEqual([0, 0]);
+
+      //@And only <old> warns that it will be removed, and says to run <new>
+      expect(old.stderr).toContain(
+        `Warning: ${oldName} will be removed in a later version. Run ${newName} instead, with the same options.\n`
+      );
+      expect(old.stdout).not.toContain('will be removed');
+      expect(current.output).not.toContain('will be removed');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'old command names keep their exit code',
+    async () => {
+      //@Given a project with a test that fails
+      write('docs/features/math.feature', MATH_FEATURE);
+      write('tests/math.test.ts', MATH_TEST.replace(/toBe\(.*?\)/, 'toBe(-1)'));
+
+      //@When running gen-report
+      const { status, stdout, stderr } = runBin('gen-report');
+
+      //@Then the command should exit with an error code
+      expect(status).toBe(1);
+      expect(stdout).toContain('1 scenario (1 failed)');
+
+      //@And the warning is only in the standard error
+      expect(stderr).toContain('gen-report will be removed');
+      expect(stdout).not.toContain('gen-report will be removed');
+    },
+    TIMEOUT
+  );
 
   test.each([
     { version: '24.9.0' },

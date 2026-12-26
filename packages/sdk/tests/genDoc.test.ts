@@ -83,21 +83,21 @@ describe('gen-doc writes the assertions as steps', () => {
     return fs.readFileSync(path.join(cwd, file)).toString();
   }
 
-  function run(command: string, ...args: string[]) {
+  function run(...args: string[]) {
     const { status, stdout, stderr } = child_process.spawnSync(
       process.execPath,
-      [path.join(SDK_ROOT, `bin/${command}.js`), ...args],
+      [path.join(SDK_ROOT, 'bin/jbgen.js'), ...args],
       { cwd }
     );
     return { status, output: `${stdout}${stderr}` };
   }
 
   function genDoc() {
-    return run('gen-doc', `pathTestsInput=${TESTS}`, `pathOutput=${FEATURE}`);
+    return run('doc', `pathTestsInput=${TESTS}`, `pathOutput=${FEATURE}`);
   }
 
   function genReport() {
-    return run('gen-report', `pathTestsInput=${TESTS}`, `pathFeatureInput=${FEATURE}`);
+    return run('report', `pathTestsInput=${TESTS}`, `pathFeatureInput=${FEATURE}`);
   }
 
   test.each([
@@ -112,7 +112,7 @@ describe('gen-doc writes the assertions as steps', () => {
       //@Given a test with an assertion of several lines, with <content>
       write(TESTS, getTests(ASSERTIONS[content]));
 
-      //@When calling gen-doc and then gen-report with its output
+      //@When calling jbgen doc and then jbgen report with its output
       genDoc();
       const { status, output } = genReport();
 
@@ -135,7 +135,7 @@ describe('gen-doc writes the assertions as steps', () => {
       //@Given a test with <assertion>
       write(TESTS, getTests(assertion).replace('id: 1,', 'id: 1, total: null,'));
 
-      //@When calling gen-doc and then gen-report with its output
+      //@When calling jbgen doc and then jbgen report with its output
       genDoc();
       const { status, output } = genReport();
 
@@ -167,7 +167,7 @@ describe('gen-doc writes the assertions as steps', () => {
       //@Given an async test with <assertion>
       write(TESTS, getAsyncTests(assertion));
 
-      //@When calling gen-doc and then gen-report with its output
+      //@When calling jbgen doc and then jbgen report with its output
       genDoc();
       const { status, output } = genReport();
 
@@ -191,7 +191,7 @@ describe('gen-doc writes the assertions as steps', () => {
       const [first, second] = assertions.split(/(?<=;) /);
       write(TESTS, getAsyncTests(`${first}\n    ${second}`));
 
-      //@When calling gen-doc and then gen-report with its output
+      //@When calling jbgen doc and then jbgen report with its output
       genDoc();
       const { status, output } = genReport();
 
@@ -232,7 +232,7 @@ describe('cart', () => {
 `
       );
 
-      //@When calling gen-doc and then gen-report with its output
+      //@When calling jbgen doc and then jbgen report with its output
       genDoc();
       const { status, output } = genReport();
 
@@ -251,7 +251,7 @@ describe('cart', () => {
     write(TESTS, TWO_FEATURES);
     write(FEATURE, 'Feature: written by hand\n');
 
-    //@When calling gen-doc
+    //@When calling jbgen doc
     const { status, output } = genDoc();
 
     //@Then the feature file is not overwritten
@@ -272,7 +272,7 @@ describe('cart', () => {
     write(TESTS, TWO_FEATURES.replace('});\n});\ndescribe', '});\ndescribe').concat('});\n'));
     write(FEATURE, 'Feature: written by hand\n');
 
-    //@When calling gen-doc
+    //@When calling jbgen doc
     const { status, output } = genDoc();
 
     //@Then the feature file is not overwritten
@@ -292,7 +292,7 @@ describe('cart', () => {
     //@Given a tests file with two features, which Gherkin does not allow, and no feature file
     write(TESTS, TWO_FEATURES);
 
-    //@When calling gen-doc
+    //@When calling jbgen doc
     const { status, output } = genDoc();
 
     //@Then the feature file is written with a warning
