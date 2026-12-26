@@ -21,16 +21,24 @@ Scenario: text without quotes that is the same as another step
     Then a message says that the cell needs quotes
     And only its scenario is reported as failed
 
-Scenario Outline: last step comment without code
-    Given a test that ends with a step comment <place>
+Scenario: last step comment without code
+    Given a test with code that ends with a step comment, and a plain comment under it
     When calling jbgen report, jbgen doc and jbgen test
     Then the scenario is reported as passed
     And the feature file has the step
-    And the generated tests keep the comment and have no TODO
-Examples:
-    | place                    |
-    | "at the end of the test" |
-    | "in an empty test"       |
+    And the generated tests keep both comments and have no TODO
+
+Scenario: test with step comments and no code at all
+    Given a test that has only step comments and a plain comment
+    When calling jbgen report and jbgen test
+    Then the scenario is reported as pending, without an error code
+    And the generated tests keep the comments, and have a TODO for each step
+    And the scenario is still reported as pending with the generated tests
+
+Scenario: step that only another scenario has, without code
+    Given a new scenario with a step that has no code in the test of another scenario
+    When calling jbgen test
+    Then the new test has a TODO for the step
 
 Scenario: if block before the next step
     Given a test with an if block that ends with throw before the next step
