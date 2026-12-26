@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /* eslint-disable @ttfe/@typescript-eslint/no-unnecessary-condition */
 import * as ts from 'typescript';
+import { normalizeStepText } from '../step-text';
 import { IStepKey, Step } from '../types';
 export * from '../types';
 type ISearchableExpression =
@@ -523,7 +524,7 @@ export class Transpile {
         ret.push({
           key: isConjunction ? inheritedKey : (keyword as IStepKey),
           conjunction: isConjunction ? keyword : undefined,
-          value: keywords[2],
+          value: normalizeStepText(keywords[2]),
           pos: {
             start: this.parsePosition(range.pos),
             end: this.parsePosition(fnHandler.end)

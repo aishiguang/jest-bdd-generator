@@ -5,6 +5,7 @@ import { GherkinDocument, IdGenerator, TableCell /*, PickleStep */ } from '@cucu
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
 import { skipDividerLines } from '../divider-lines';
 import { CELL_RULE, isUnknownIdentifier, toExpression } from '../example-cells';
+import { normalizeStepText } from '../step-text';
 import { Step } from '../types';
 
 export * from '../types';
@@ -147,13 +148,15 @@ export class TestGeneratorFromSource {
         let lastKeyword: string | undefined;
         const sourceSteps = p.scenario?.steps
           .map((pStep) => {
-            const criteria = pStep.text;
+            const criteria = normalizeStepText(pStep.text);
             const keyword = ['And ', 'But ', '* '].includes(pStep.keyword)
               ? (lastKeyword ?? 'Given ')
               : pStep.keyword;
             lastKeyword = keyword;
 
-            const source = knownSteps.find((s) => s.value === criteria && s.parent === p.scenario?.name); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
+            const source = knownSteps.find(
+              (s) => normalizeStepText(s.value) === criteria && s.parent === p.scenario?.name
+            ); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (source?.sourceCode) {
               return [
                 // `//@${source.key} ${source.value}`,
@@ -163,7 +166,7 @@ export class TestGeneratorFromSource {
               ].join('');
             }
 
-            const sourceInOtherScenario = knownSteps.find((s) => s.value === criteria); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
+            const sourceInOtherScenario = knownSteps.find((s) => normalizeStepText(s.value) === criteria); // return s.value.replace(/<[^>]+>/g, '$p') === criteria.replace(/<[^>]+>/g, '$p');
             if (sourceInOtherScenario) {
               const comment = [
                 `*     FOUND: @${keyword}${pStep.text}`,

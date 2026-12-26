@@ -25,7 +25,7 @@ const coupon = { used: false };
 
 The keyword doesn't have to be the same as in the feature file. Only the text of the step has to match.
 
-In a step comment, a slash is written as it is: `//@Then the result is N / 3`. Versions before 1.0 needed a backslash before it. Remove that backslash when you update, because `\/` is now read as the text `\/`, and the step no longer matches the feature file.
+A backslash before a slash, as in `//@Then the result is N \/ 3`, is optional in a step comment. Versions before 1.0 needed it, and those comments keep working: `N \/ 3` and `N / 3` are the same step.
 
 ## Code Invocation
 To generate comments programmatically, you can use the following code:

@@ -7,6 +7,7 @@ import type { runCLI } from 'jest';
 import * as path from 'path';
 import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
 import { getNameScore, getRealPath } from './matched-tests';
+import { normalizeStepText } from '../step-text';
 import { Step, Result, ExampleStep, ExampleValue } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
@@ -76,7 +77,9 @@ function expressionToRegExp(expression: string): RegExp {
     .map((part) =>
       part === `{${TEXT_TYPE}}`
         ? `(${getTextPattern()})`
-        : (PARAM_PATTERNS[part] ?? escapeRegExp(part.replace(/\\([\\/(){}])/g, '$1')))
+        : (PARAM_PATTERNS[part] ??
+          // The feature file can have the backslashes of version 0.3 too. See `normalizeStepText`.
+          escapeRegExp(part.replace(/\\([\\/(){}])/g, '$1')).replace(/\/|\\[{}]/g, '\\\\?$&'))
     )
     .join('');
   return new RegExp(`^${source}$`);
@@ -194,7 +197,7 @@ export class DelegateJest {
     stepParams?: string[];
   } {
     const stepParams: string[] = [];
-    let cucumberStepKey = escapeExpression(title);
+    let cucumberStepKey = escapeExpression(normalizeStepText(title));
 
     title.match(/<[^<>]+>/g)?.forEach((p) => {
       const valKey = p.replace(/<|>/g, '');
@@ -416,7 +419,9 @@ export class DelegateJest {
     }
     // console.log('=====regi=====', step.key, cucumberStepKey)
 
-    fnStepDefinition(cucumberStepKey, callback);
+    // A Cucumber Expression can't have the optional backslashes.
+    const hasOptionalBackslash = /\\[/{}]/.test(cucumberStepKey);
+    fnStepDefinition(hasOptionalBackslash ? expressionToRegExp(cucumberStepKey) : cucumberStepKey, callback);
   }
 }
 

@@ -41,7 +41,11 @@ export async function genDoc(options: IGenDocOptions = {}): Promise<IGeneratedFi
         }
         const gherkinError = getGherkinError(content);
         if (gherkinError) {
-          const reason = `Gherkin can't read the generated feature file. ${gherkinError}`;
+          const features = content.match(/^Feature: /gm)?.length ?? 0;
+          const reason =
+            features > 1
+              ? `This file has ${features} describe() blocks, and each one becomes a Feature, but a feature file can only have one Feature. Move each describe() to its own tests file`
+              : `Gherkin can't read the generated feature file. ${gherkinError}`;
           if (pathOutput && fs.existsSync(pathOutput)) {
             throw new InputError(`${reason}. ${formatPath(pathOutput)} is not replaced.`);
           }

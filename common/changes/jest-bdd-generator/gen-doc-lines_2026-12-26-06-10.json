@@ -2,8 +2,8 @@
   "changes": [
     {
       "packageName": "jest-bdd-generator",
-      "comment": "Step comments are plain text. Remove the backslash before a slash, which earlier versions needed: write `//@Then the result is N / 3` instead of `N \\/ 3`",
-      "type": "major"
+      "comment": "The backslash before a slash in a step comment is optional: `N \\/ 3`, which earlier versions needed, is the same step as `N / 3`",
+      "type": "minor"
     },
     {
       "packageName": "jest-bdd-generator",

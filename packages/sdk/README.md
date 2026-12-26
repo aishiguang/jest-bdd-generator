@@ -89,7 +89,7 @@ npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing
 - For the web UI only: `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`.
 
 # Updating from 0.3
-- In a step comment, a slash is written as it is: `//@Then the result is N / 3`. Versions before 1.0 needed a backslash before it. Remove that backslash when you update, because `\/` is now read as the text `\/`, and the step no longer matches the feature file.
+- A backslash before a slash, as in `//@Then the result is N \/ 3`, is optional in a step comment. Versions before 1.0 needed it, and those comments keep working: `N \/ 3` and `N / 3` are the same step.
 
 # Commands
 | Command | What it does |
@@ -179,6 +179,8 @@ const ret = transpiler.transpile(jestSource, { fileName: 'a.test.ts' }).outputTe
 npx jbgen doc pathTestsInput=./tests/format.test.ts # pathOutput=./doc/features/format.feature
 
 ```
+
+**Known limit:** a tests file needs a single `describe()`. Each `describe()` becomes a `Feature:`, also one inside of another, and a feature file can only have one. If the feature file already exists, `jbgen doc` does not replace it and tells you why. Give each `describe()` its own tests file.
 
 ## 1. Generate Report.html
 ```ts
