@@ -191,44 +191,99 @@ describe('Reports agree with Jest', () => {
       .map(({ status }) => (title.startsWith('unfinished') && status === 'passed' ? 'pending' : status));
   }
 
+  /** Joins the features and tests of the SDK, the demo and the samples in one project. */
+  function writeBigProject() {
+    const packageJson = fs.readFileSync(path.join(SDK_ROOT, 'package.json')).toString();
+    write('tests/package.json', packageJson);
+    // The tests of the publish workflow need their other files even without the code.
+    addSamples('sdk', SDK_ROOT, (file) => !file.includes('/') && file !== 'publish.feature');
+    addSamples('demo', path.join(SDK_ROOT, '../demo'), (file) => !file.startsWith('generated'));
+    addSamples('samples', path.join(__dirname, 'samples'));
+  }
+
+  /** The scenarios with another result in the report than in Jest. */
+  function getExceptions(): Record<string, string> {
+    const report = run('report');
+    expect(report.output).not.toContain('Parse error');
+    const jest = require.resolve('jest/bin/jest');
+    child_process.spawnSync(process.execPath, [jest, '--json', '--outputFile=results.json'], { cwd });
+    const jestReport: JestReport = JSON.parse(read('results.json'));
+
+    const exceptions: Record<string, string> = {};
+    const results = readReport();
+    expect(results.size).toBeGreaterThan(100);
+    results.forEach((outcomes, key) => {
+      const expected = getJestResults(jestReport, key);
+      outcomes.forEach((outcome, i) => {
+        const jestOutcome = expected[i] ?? 'none';
+        if (outcome !== jestOutcome) {
+          exceptions[`${key} (${i + 1})`] = `${jestOutcome} in Jest, ${outcome} in the report`;
+        }
+      });
+    });
+    return exceptions;
+  }
+
   test(
     'all the samples as one big project',
     async () => {
       //@Given the features and tests of the SDK, the demo and the samples in one project
-      const packageJson = fs.readFileSync(path.join(SDK_ROOT, 'package.json')).toString();
-      write('tests/package.json', packageJson);
-      // The tests of the publish workflow need their other files even without the code.
-      addSamples('sdk', SDK_ROOT, (file) => !file.includes('/') && file !== 'publish.feature');
-      addSamples('demo', path.join(SDK_ROOT, '../demo'), (file) => !file.startsWith('generated'));
-      addSamples('samples', path.join(__dirname, 'samples'));
+      writeBigProject();
 
       //@When calling jbgen report, and running the same tests with Jest
-      const report = child_process.spawnSync(
-        process.execPath,
-        [path.join(SDK_ROOT, 'bin/jbgen.js'), 'report'],
-        { cwd }
-      );
-      expect(`${report.stdout}${report.stderr}`).not.toContain('Parse error');
-      const jest = require.resolve('jest/bin/jest');
-      child_process.spawnSync(process.execPath, [jest, '--json', '--outputFile=results.json'], { cwd });
-      const jestReport: JestReport = JSON.parse(fs.readFileSync(path.join(cwd, 'results.json')).toString());
+      const exceptions = getExceptions();
 
       //@Then every example has the result of Jest in the report
-      const exceptions: Record<string, string> = {};
-      const results = readReport();
-      results.forEach((outcomes, key) => {
-        const expected = getJestResults(jestReport, key);
-        outcomes.forEach((outcome, i) => {
-          const jestOutcome = expected[i] ?? 'none';
-          if (outcome !== jestOutcome) {
-            exceptions[`${key} (${i + 1})`] = `${jestOutcome} in Jest, ${outcome} in the report`;
-          }
-        });
-      });
-      expect(results.size).toBeGreaterThan(100);
-
       //@And only the known exceptions are different
       expect(exceptions).toEqual(KNOWN_EXCEPTIONS);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'the big project after jbgen test',
+    async () => {
+      //@Given the features and tests of the SDK, the demo and the samples in one project
+      writeBigProject();
+      const readTests = () => {
+        const files = listFiles(path.join(cwd, 'tests'), /\.test\.tsx?$/);
+        return Object.fromEntries(files.map((file) => [file, read(`tests/${file}`)]));
+      };
+      const getTitles = (source: string) => {
+        const titles: string[] = [];
+        const visit = (node: ts.Node): void => {
+          if (ts.isCallExpression(node) && /^(describe|test|it)$/.test(getCalledFunction(node))) {
+            titles.push(...node.arguments.filter(ts.isStringLiteralLike).map(({ text }) => text));
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(ts.createSourceFile('sample.tsx', source, ts.ScriptTarget.ESNext, true));
+        return titles;
+      };
+      const original = readTests();
+
+      //@When calling jbgen test for all of them, and replacing the tests by its output
+      const args = [
+        'test',
+        'pathGherkinInput=./docs/features',
+        'pathTestsInput=./tests',
+        'pathOutput=./tests'
+      ];
+      expect(run(...args).output).not.toContain('Error');
+      const first = readTests();
+
+      //@Then no test is lost
+      Object.entries(original).forEach(([file, source]) => {
+        const titles = getTitles(first[file]);
+        expect([file, getTitles(source).filter((title) => !titles.includes(title))]).toEqual([file, []]);
+      });
+
+      //@And calling it again changes nothing
+      run(...args);
+      expect(readTests()).toEqual(first);
+
+      //@And every example still has the result of Jest in the report
+      expect(getExceptions()).toEqual(KNOWN_EXCEPTIONS);
     },
     TIMEOUT
   );
