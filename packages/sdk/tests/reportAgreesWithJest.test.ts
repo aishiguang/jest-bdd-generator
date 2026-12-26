@@ -66,6 +66,13 @@ function removeCode(source: string): string {
       }
       return;
     }
+    // The copied package.json has the name of the package, but not its build.
+    if (ts.isVariableStatement(node) && /= require\('jest-bdd-generator\//.test(node.getText())) {
+      if (ts.isSourceFile(node.parent)) {
+        edits.push({ start: node.getStart(), end: node.end, text: '' });
+      }
+      return;
+    }
     if (ts.isExpressionStatement(node) && ts.isCallExpression(node.expression)) {
       const name = getCalledFunction(node.expression);
       if (/^(before|after)(Each|All)$/.test(name)) {
