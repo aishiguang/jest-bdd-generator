@@ -10,8 +10,6 @@ const SDK_ROOT = path.join(__dirname, '..');
 const RUSH_PNPM_CONFIG = path.join(SDK_ROOT, '../../common/config/rush/pnpm-config.json');
 const packageJson = JSON.parse(fs.readFileSync(path.join(SDK_ROOT, 'package.json')).toString());
 
-/** The key of the unified command in the `bin` field of package.json. */
-const UNIFIED_CLI = 'jest-bdd-generator';
 const TIMEOUT = 120000;
 
 const MATH_FEATURE = `Feature: math
@@ -412,25 +410,29 @@ exports.runCLI = (...args) => {
   );
 
   test.each([
-    { subcommand: 'report', expected: '1 scenario (1 passed)' },
-    { subcommand: 'doc', expected: 'Feature: math' },
-    { subcommand: 'test', expected: 'describe(' },
-    { subcommand: 'comments', expected: '//@Given a number' }
+    { command: 'jbgen', subcommand: 'report', expected: '1 scenario (1 passed)' },
+    { command: 'jbgen', subcommand: 'doc', expected: 'Feature: math' },
+    { command: 'jbgen', subcommand: 'test', expected: 'describe(' },
+    { command: 'jbgen', subcommand: 'comments', expected: '//@Given a number' },
+    { command: 'jest-bdd-generator', subcommand: 'report', expected: '1 scenario (1 passed)' },
+    { command: 'jest-bdd-generator', subcommand: 'doc', expected: 'Feature: math' },
+    { command: 'jest-bdd-generator', subcommand: 'test', expected: 'describe(' },
+    { command: 'jest-bdd-generator', subcommand: 'comments', expected: '//@Given a number' }
   ])(
     'unified CLI entry',
-    async ({ subcommand, expected }) => {
+    async ({ command, subcommand, expected }) => {
       //@Given a project that uses jest-bdd-generator
       write('docs/features/math.feature', MATH_FEATURE);
       write('tests/math.test.ts', MATH_TEST);
 
-      //@When running the unified CLI entry with <subcommand>
+      //@When running <command> with <subcommand>
       const args = {
         report: ['pathTestsInput=./tests/math.test.ts', 'pathFeatureInput=./docs/features/math.feature'],
         doc: ['pathTestsInput=./tests/math.test.ts', 'pathOutput=./out/generated'],
         test: ['pathGherkinInput=./docs/features/math.feature', 'pathOutput=./out/generated'],
         comments: ['pathTestsInput=./tests/math.test.ts', 'pathOutput=./out/generated']
       }[subcommand];
-      const { status, output } = runBin(UNIFIED_CLI, subcommand, ...(args ?? []));
+      const { status, output } = runBin(command, subcommand, ...(args ?? []));
       expect(status).toBe(0);
 
       //@Then the output has <expected>
@@ -440,20 +442,44 @@ exports.runCLI = (...args) => {
     TIMEOUT
   );
 
-  test('unified CLI entry with an unknown subcommand', async () => {
+  test.each([{ command: 'jbgen' }, { command: 'jest-bdd-generator' }])(
+    'unified CLI entry with an unknown subcommand',
+    async ({ command }) => {
+      //@Given a project that uses jest-bdd-generator
+      write('docs/features/math.feature', MATH_FEATURE);
+
+      //@When running <command> with an unknown subcommand
+      const { status, output } = runBin(command, 'unknown');
+
+      //@Then the available subcommands are listed
+      ['report', 'doc', 'test', 'comments'].forEach((subcommand) => {
+        expect(output).toMatch(new RegExp(`^\\s+${subcommand}\\s`, 'm'));
+      });
+
+      //@And the command should exit with an error code
+      expect(status).toBe(1);
+    }
+  );
+
+  test.each([
+    { command: 'jbgen', usage: 'Usage: jbgen report' },
+    { command: 'jest-bdd-generator', usage: 'Usage: jest-bdd-generator report' }
+  ])('help of the unified CLI entry', async ({ command, usage }) => {
     //@Given a project that uses jest-bdd-generator
     write('docs/features/math.feature', MATH_FEATURE);
 
-    //@When running the unified CLI entry with an unknown subcommand
-    const { status, output } = runBin(UNIFIED_CLI, 'unknown');
+    //@When running <command> with --help, and its subcommand report with --help
+    const help = runBin(command, '--help');
+    const helpOfReport = runBin(command, 'report', '--help');
 
-    //@Then the available subcommands are listed
-    ['report', 'doc', 'test', 'comments'].forEach((subcommand) => {
-      expect(output).toMatch(new RegExp(`^\\s+${subcommand}\\s`, 'm'));
-    });
+    //@Then the first help lists the subcommands, and says that jbgen is short for jest-bdd-generator
+    expect(help.output).toMatch(/^\s+report\s/m);
+    expect(help.output).toContain('jbgen is short for jest-bdd-generator');
 
-    //@Then the command should exit with an error code
-    expect(status).toBe(1);
+    //@And the second help shows <usage> and the options of report
+    expect(helpOfReport.output).toContain(`${usage} [option=value ...]`);
+    expect(helpOfReport.output).toContain('pathFeatureInput=');
+    expect([help.status, helpOfReport.status]).toEqual([0, 0]);
   });
 
   test.each([
