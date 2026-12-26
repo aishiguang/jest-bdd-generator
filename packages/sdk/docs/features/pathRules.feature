@@ -187,6 +187,31 @@ Scenario: gen-test when only a folder of tests exists
     Then no file is created
     And a short message says that every scenario has a test
 
+Scenario: gen-test notices new steps in the other tests files
+    Given a feature with the scenarios round and floor, where a step of floor is renamed
+    And <files> that have the tests with the old step
+    When calling gen-test with the feature file
+    Then a warning has the tests file, the test and the new step, and how to add it
+    And no tests are generated for floor
+    When calling gen-test with that tests file as pathTestsInput
+    Then the output has the new step, and there is no warning
+    And round is not generated again
+Examples:
+    | files                               |
+    | "math.unit.test.ts"                 |
+    | "math.test.ts, math/floor.test.ts"  |
+    | "math/round.test.ts, math/floor.test.ts" |
+
+Scenario: gen-test has no warning when the tests files have all the steps
+    Given a feature and a series of tests files that have all of its steps, also as assertions or in several files
+    When calling gen-test with the feature file
+    Then there is no warning
+
+Scenario: gen-test finds titles with $a in the other tests files
+    Given a feature with the title "round <a>", and math.unit.test.ts with "round $a"
+    When calling gen-test with the feature file
+    Then a short message says that every scenario has a test
+
 Scenario: no tests are generated for a feature with only a summary
     Given a math.feature that has a summary and no scenarios
     When calling gen-test with <args>
