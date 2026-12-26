@@ -12,20 +12,35 @@ To integrate our system, you’ll need to update your test code by adding `//@st
 
 Once a `test()` function for a `Scenario` is ready, the system will automatically identify all the steps within that scenario. It will then search the entire file for matching code sequences and mark them with the appropriate `//@step` comments.
 
+### Keywords
+A comment starts with `//@Given`, `//@When` or `//@Then`, followed by the text of the step. `//@And`, `//@But` and `//@*` also work, and continue the step before them, as in Gherkin:
+
+```ts
+//@Given a cart
+const cart = { price: 10 };
+
+//@And a coupon
+const coupon = { used: false };
+```
+
+The keyword doesn't have to be the same as in the feature file. Only the text of the step has to match.
+
+A backslash before a slash, as in `//@Then the result is N \/ 3`, is optional in a step comment. Versions before 1.0 needed it, and those comments keep working: `N \/ 3` and `N / 3` are the same step.
+
 ## Code Invocation
 To generate comments programmatically, you can use the following code:
 ```ts
-import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin/JestToGherkin';
+import { JestToGherkin } from 'jest-bdd-generator/lib/jest-to-gherkin';
 
 const transpiler = new JestToGherkin();
-transpiler.transpile(jestSource, { fileName: '*.test.ts' });
+transpiler.transpile(jestSource, { fileName: 'a.test.ts' });
 const ret = transpiler.generateComments();
 ```
 
 ## CLI
 You can also generate comments using the CLI:
 ```bash
-npx gen-comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts
+npx jbgen comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts
 ```
 
 ## Web UI

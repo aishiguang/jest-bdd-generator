@@ -12,10 +12,10 @@
     "build:watch": "modern build -w",
     "serve": "pnpx http-server -c-1 ./ -P http://127.0.0.1:8080/dist/index.html? -o /dist/",
     "start": "pnpx npm-run-all --parallel build:watch serve",
-    "gen-report": "gen-report pathTestsInput=./tests/successfulMathRound.test.ts pathFeatureInput=./docs/features/successfulMathRound.feature",
-    "gen-comments": "gen-comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts",
-    "gen-test": "gen-test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts",
-    "gen-doc": "gen-doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature"
+    "gen-report": "jbgen report pathTestsInput=./tests/successfulMathRound.test.ts pathFeatureInput=./docs/features/successfulMathRound.feature",
+    "gen-comments": "jbgen comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts",
+    "gen-test": "jbgen test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts",
+    "gen-doc": "jbgen doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature"
   },
   "dependencies": {
     "jest-bdd-generator": "workspace:*",
@@ -29,12 +29,13 @@
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "@modern-js/module-tools": "^2.48.1",
-    "@types/jest": "^27.5.2",
+    "@types/jest": "^29.5.14",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
     "@types/styled-components": "^5.1.14",
-    "jest": "^27.5.1",
-    "ts-jest": "^27.1.5",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "ts-jest": "^29.4.0",
     "typescript": "^4.9.5"
   },
   "jsnext:source": "./src/index.ts"

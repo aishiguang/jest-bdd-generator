@@ -5,26 +5,27 @@ import { TestGeneratorFromSource } from '../gherkin-to-test/TestGeneratorFromSou
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
 import { IStepKey, Step } from '../types';
 
-const LineWrapper = styled('div')`
+// The fixed ids give a server and a browser the same class names. Otherwise the page has no styles at first.
+const LineWrapper = styled('div').withConfig({ componentId: 'jbgen-story-LineWrapper' })`
   display: flex;
   > * {
     flex: 1 1 0;
   }
 `;
-const ColumnWrapper = styled('div')`
+const ColumnWrapper = styled('div').withConfig({ componentId: 'jbgen-story-ColumnWrapper' })`
   display: flex;
   flex-direction: column;
   position: relative;
 `;
 
-const CodeWrapper = styled('aside')`
+const CodeWrapper = styled('aside').withConfig({ componentId: 'jbgen-story-CodeWrapper' })`
   position: absolute;
   width: 100%;
   height: 100vh;
   border: solid 1px rgb(192, 230, 255);
 `;
 
-const Feature = styled('a')`
+const Feature = styled('a').withConfig({ componentId: 'jbgen-story-Feature' })`
   .feature {
   }
   .feature h1,

@@ -20,16 +20,22 @@ const sidebars: { docsSidebar: Array<SidebarItemCategoryConfig | SidebarItemConf
     },
     {
       type: 'category',
+      label: 'User Stories',
+      collapsible: false,
+      items: ['userStories/oneFeatureManyTeams', 'userStories/existingTests', 'userStories/agents']
+    },
+    {
+      type: 'category',
       label: 'Key Features',
       collapsible: false,
-      items: ['generateTests', 'generateReports', 'testOracle']
+      items: ['pathRules', 'exampleCells', 'generateTests', 'generateReports', 'testOracle']
     },
 
     {
       type: 'category',
       label: 'More Features',
       collapsible: false,
-      items: ['generateComments', 'generateGherkins']
+      items: ['commands', 'generateComments', 'generateGherkins', 'api']
     },
 
     {

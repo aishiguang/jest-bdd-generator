@@ -24,87 +24,145 @@
   "main": "./dist/lib/index.js",
   "module": "./dist/es/index.js",
   "types": "./dist/types/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "lib/transpiler": [
+        "./dist/types/transpiler/index.d.ts"
+      ],
+      "lib/jest-to-gherkin": [
+        "./dist/types/jest-to-gherkin/JestToGherkin.d.ts"
+      ],
+      "lib/gherkin-to-test": [
+        "./dist/types/gherkin-to-test/TestGeneratorFromSource.d.ts"
+      ],
+      "UI/TestGeneration": [
+        "./dist/types/UI/TestGeneration.d.ts"
+      ],
+      "UI/TestOracle": [
+        "./dist/types/UI/TestOracle.d.ts"
+      ],
+      "UI/TestStory": [
+        "./dist/types/UI/TestStory.d.ts"
+      ]
+    }
+  },
   "scripts": {
     "build": "modern build",
     "build:watch": "modern build -w",
     "build:test": "npx gen-test pathTestsinput=./tests/generateTests.test.ts pathGherkinInput=./docs/features/generateTests.feature pathOutput=./tests/generateTests.test.ts",
     "dev": "modern dev",
-    "test": "npx jest generateTests",
+    "test": "npx jest generateTests changelog_1_x genReport edgeCases pathRules andSteps sdkApi dividerLines genDoc escapedSteps largerProjects reportAgreesWithJest repeatedGenTest keepOwnCode oracleLink userStories",
+    "test:publish": "npx jest publish",
     "doc": "ts-node tools/export-api-doc ",
     "lint": "eslint .",
     "lint:error": "eslint . --quiet"
   },
   "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/lib/index.js"
+    },
     "./lib/transpiler": {
+      "types": "./dist/types/transpiler/index.d.ts",
+      "node": "./dist/lib/transpiler/index.js",
       "import": "./dist/es/transpiler/index.js",
-      "require": "./dist/lib/transpiler/index.js",
-      "types": "./dist/types/transpiler/index.d.ts"
+      "require": "./dist/lib/transpiler/index.js"
     },
     "./lib/jest-to-gherkin": {
+      "types": "./dist/types/jest-to-gherkin/JestToGherkin.d.ts",
+      "node": "./dist/lib/jest-to-gherkin/JestToGherkin.js",
       "import": "./dist/es/jest-to-gherkin/JestToGherkin.js",
-      "require": "./dist/lib/jest-to-gherkin/JestToGherkin.js",
-      "types": "./dist/types/jest-to-gherkin/JestToGherkin.d.ts"
+      "require": "./dist/lib/jest-to-gherkin/JestToGherkin.js"
     },
     "./lib/gherkin-to-test": {
+      "types": "./dist/types/gherkin-to-test/TestGeneratorFromSource.d.ts",
+      "node": "./dist/lib/gherkin-to-test/TestGeneratorFromSource.js",
       "import": "./dist/es/gherkin-to-test/TestGeneratorFromSource.js",
-      "require": "./dist/lib/gherkin-to-test/TestGeneratorFromSource.js",
-      "types": "./dist/types/gherkin-to-test/TestGeneratorFromSource.d.ts"
+      "require": "./dist/lib/gherkin-to-test/TestGeneratorFromSource.js"
     },
     "./UI/TestGeneration": {
+      "types": "./dist/types/UI/TestGeneration.d.ts",
+      "node": "./dist/lib/UI/TestGeneration.js",
       "import": "./dist/es/UI/TestGeneration.js",
-      "require": "./dist/lib/UI/TestGeneration.js",
-      "types": "./dist/types/UI/TestGeneration.d.ts"
+      "require": "./dist/lib/UI/TestGeneration.js"
     },
     "./UI/TestOracle": {
+      "types": "./dist/types/UI/TestOracle.d.ts",
+      "node": "./dist/lib/UI/TestOracle.js",
       "import": "./dist/es/UI/TestOracle.js",
-      "require": "./dist/lib/UI/TestOracle.js",
-      "types": "./dist/types/UI/TestOracle.d.ts"
+      "require": "./dist/lib/UI/TestOracle.js"
     },
     "./UI/TestStory": {
+      "types": "./dist/types/UI/TestStory.d.ts",
+      "node": "./dist/lib/UI/TestStory.js",
       "import": "./dist/es/UI/TestStory.js",
-      "require": "./dist/lib/UI/TestStory.js",
-      "types": "./dist/types/UI/TestStory.d.ts"
+      "require": "./dist/lib/UI/TestStory.js"
     }
   },
   "bin": {
+    "jest-bdd-generator": "bin/jest-bdd-generator.js",
+    "jbgen": "bin/jbgen.js",
     "gen-report": "bin/gen-report.js",
     "gen-doc": "bin/gen-doc.js",
     "gen-test": "bin/gen-test.js",
     "gen-comments": "bin/gen-comments.js"
   },
+  "engines": {
+    "node": "20 || 22 || >=24"
+  },
   "peerDependencies": {
     "@monaco-editor/react": "4.6.0",
+    "jest": ">=24.9.0 <31.0.0",
     "pako": "~2.1.0",
     "prettier": "^3.0.0",
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0",
     "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0",
     "styled-components": "5.3.5"
   },
+  "peerDependenciesMeta": {
+    "@monaco-editor/react": {
+      "optional": true
+    },
+    "pako": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "styled-components": {
+      "optional": true
+    }
+  },
   "dependencies": {
-    "@cucumber/cucumber": "^9.2.0",
-    "@cucumber/gherkin": "26.2.0",
-    "@cucumber/messages": "22.0.0",
-    "jest": "^27.5.1",
-    "ts-jest": "^27.1.5",
+    "@cucumber/cucumber": "^12.9.0",
+    "@cucumber/gherkin": "^38.0.0",
+    "@cucumber/messages": "^32.3.1",
     "ts-node": "~10.9.1",
     "typescript": "^4.9.5"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "react-is": "^18.0.0",
+    "js-yaml": "^4.1.0",
     "monaco-editor": "^0.51.0",
     "@jest/globals": "~29.7.0",
-    "@jest/test-result": "^27.1.5",
+    "@jest/test-result": "^29.7.0",
     "@microsoft/api-extractor": "~7.39.1",
     "@modern-js/module-tools": "^2.48.1",
     "@monaco-editor/react": "4.6.0",
-    "@types/jest": "^27.5.2",
+    "@types/jest": "^29.5.14",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.11.19",
     "@types/pako": "~2.0.3",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
     "@types/styled-components": "^5.1.14",
     "eslint": "^8.57.0",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
     "pako": "~2.1.0",
     "prettier": "^3.0.0",
     "react": "^18.0.0",
@@ -112,7 +170,7 @@
     "react-router-dom": "^6.3.0",
     "rimraf": "3.0.2",
     "styled-components": "5.3.5",
-    "stylelint": "13.13.1"
+    "ts-jest": "^29.4.0"
   },
   "jsnext:source": "./src/index.ts"
 }

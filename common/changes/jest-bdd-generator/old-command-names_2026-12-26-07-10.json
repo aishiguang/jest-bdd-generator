@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "`gen-report`, `gen-doc`, `gen-test` and `gen-comments` are deprecated and will be removed in a later version. They still work, and show a warning. Use `jbgen report`, `jbgen doc`, `jbgen test` and `jbgen comments` with the same options",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

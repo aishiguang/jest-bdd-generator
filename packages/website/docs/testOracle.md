@@ -35,7 +35,13 @@ You can easily copy selected data from the table:
 ### Editing Expressions:
 You can edit the expressions for both rows (e.g., `9.1`, `-9.1`) and columns (`"ceil"`, `"floor"`):
   - Click the header of any row or column to modify the expression.
-  - Any changes you make will be reflected in the URL hash, so you can track and share updates.
+  - Any changes you make are in the link of the page at once, so you can share it for a review.
+
+### Sharing the Link
+The link has the whole table after the `#` sign, so nothing is stored on a server. Whoever opens it gets the same rows and columns, also when they paste it into a tab where the page is already open.
+  - If a part of the link is missing, for example because a chat cut it off, the page says so and shows the default table. Ask for the whole link again.
+  - If the link has a value that the page does not offer any more, the table keeps it, and a message names the value and its row or column.
+  - The link has only the inputs. Click **run** to see the results.
 
 You can also edit **row headers** (e.g., `num`, `note`) by clicking on the top of the row expression. The selected column will appear in the **Input box**, and the **paste box** supports multiline data separated by `\n` or `\r\n`.
 

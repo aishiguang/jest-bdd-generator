@@ -1,0 +1,30 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report no longer shows a failing example as passed when it only differs from another one in a column that no step has",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "All commands read the examples of `test.each()` from a `const` in the same file, `as const`, arrays and template tables",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report matches titles that Jest fills in, such as `add $a` and `add %s`. The Scenario Outline can have the same title, or `add <a>`",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "All commands read step comments in loops, `else` and `try` blocks, and gen-test keeps the code before the first step of a test",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report accepts steps with a table or a text block in the feature file, and numbers such as `1e3`",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

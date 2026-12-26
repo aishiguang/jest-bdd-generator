@@ -8,16 +8,19 @@ import React, {
   useState
 } from 'react';
 import styled from 'styled-components';
-import * as pako from 'pako';
+import { convertValue, decodeTable, encodeTable, isSameValue, normalizeHash } from './table-link';
 const THEME = ['#000', '#dfe', '#fe2c55', '#FFF', '#faffde', '#048'];
 const LEFT_MOUSEKEY = 1;
+const INCOMPLETE_LINK =
+  'This link is not complete, so its table cannot be opened. Ask for the whole link again.';
 
 const BACKGROUND_EDITOR = THEME[1];
-const EditorWrap = styled('section')`
+// The fixed ids give a server and a browser the same class names. Otherwise the page has no styles at first.
+const EditorWrap = styled('section').withConfig({ componentId: 'jbgen-oracle-EditorWrap' })`
   background: ${BACKGROUND_EDITOR};
   width: 50em;
 `;
-const Toolbox = styled('div')`
+const Toolbox = styled('div').withConfig({ componentId: 'jbgen-oracle-Toolbox' })`
   display: flex;
   color: ${THEME[5]};
   button {
@@ -38,7 +41,7 @@ const Toolbox = styled('div')`
     }
   }
 `;
-const ExpressionEditorWrap = styled('div')`
+const ExpressionEditorWrap = styled('div').withConfig({ componentId: 'jbgen-oracle-ExpressionEditorWrap' })`
   > div {
     border-bottom: solid 1px ${THEME[3]};
     font-size: 12px;
@@ -86,7 +89,7 @@ const ExpressionEditorWrap = styled('div')`
   }
 `;
 
-const PasteReceiver = styled('div')`
+const PasteReceiver = styled('div').withConfig({ componentId: 'jbgen-oracle-PasteReceiver' })`
   padding: 5em 0;
   margin: 1em;
   text-align: center;
@@ -110,12 +113,12 @@ const PasteReceiver = styled('div')`
     color: #888;
   }
 `;
-const Cell = styled('span')`
+const Cell = styled('span').withConfig({ componentId: 'jbgen-oracle-Cell' })`
   text-align: right;
   background: ${THEME[3]};
   height: 1.5em;
 `;
-const RowHead = styled('label')`
+const RowHead = styled('label').withConfig({ componentId: 'jbgen-oracle-RowHead' })`
   transition: all 0.3s;
   display: inline-flex;
   min-height: 0.6em;
@@ -128,7 +131,7 @@ const RowHead = styled('label')`
     height: 1.5em;
   }
 `;
-const Table = styled('article')`
+const Table = styled('article').withConfig({ componentId: 'jbgen-oracle-Table' })`
   font-size: 10px;
   width: 100%;
   position: relative;
@@ -196,31 +199,17 @@ export type IExpressionValue = string | number | boolean | Date;
 export type IExpression = { [key: string]: IExpressionValue };
 export type IExpressionNote = IExpression & { note?: string };
 
+/** Reads the columns and rows from the link of the page. They are empty when it has none, or can't be read. */
 export function restoreHash<T extends IExpression>(
   selections?: Partial<{
     [k in StringKeyOf<T>]: Array<NonNullable<T[k]> | EditorSelectionRelation<T>> | NonNullable<T[k]>;
   }>
 ): [{ expression: T }[], { expression: T }[], string] {
-  if (!window?.location?.hash) {
-    return [[], [], ''];
-  }
-  const restoredRaw = window.location.hash.substring(1);
-  if (!restoredRaw) {
-    return [[], [], ''];
-  }
-  const restoredString = pako.inflate(new Uint8Array([...atob(restoredRaw)].map((c) => c.charCodeAt(0))), {
-    to: 'string'
-  });
-
-  const [colsRestored, rowsRestored] = restoredString
-    ? JSON.parse(restoredString, (k, v) => {
-        if (selections?.[k] !== undefined) {
-          return convertStringyValue(selections[k as StringKeyOf<T>], v);
-        }
-        return v;
-      })
-    : [[], []];
-  return [colsRestored, rowsRestored, restoredRaw];
+  const hash = typeof window === 'undefined' ? '' : window.location.hash;
+  const table = decodeTable(hash, selections);
+  return table && table !== 'incomplete'
+    ? [table.cols as { expression: T }[], table.rows as { expression: T }[], normalizeHash(hash)]
+    : [[], [], ''];
 }
 function _digit2(num: number): string {
   return (num + 100).toFixed().substring(1);
@@ -232,43 +221,30 @@ function showDate(date: Date): string {
     datetime.getHours()
   )}:${_digit2(datetime.getMinutes())}:${_digit2(datetime.getSeconds())}`;
 }
-function testStringyValue<T extends IExpressionValue>(reference: T, rawValue: T | undefined): boolean {
-  return convertStringyValue(reference, rawValue) === reference;
-}
-
 function convertStringyValue<T extends IExpressionValue>(
   reference: T | T[] | EditorSelectionRelation<any>[],
   rawValue: T | undefined
 ): T | undefined {
-  if (Array.isArray(reference)) {
-    if (typeof reference[0] === 'object' && !(reference[0] instanceof Date)) {
-      return (reference as EditorSelectionRelation<any>[]).find((s) => testStringyValue(s.value, rawValue))
-        ?.value;
-    } else {
-      return (reference as T[]).find((s) => testStringyValue(s, rawValue));
-    }
-  }
-  if (typeof reference === 'number') {
-    if (typeof rawValue === 'string') {
-      let val: number;
-      if (rawValue.match(/((\.)|(\de)|(^0[xb]))$/)) {
-        val = Number(`${rawValue}0`);
-      } else {
-        val = Number(rawValue);
-      }
-      return isNaN(val) ? undefined : (val as T);
-    } else {
-      return rawValue;
-    }
-  }
-  if (typeof reference === 'boolean') {
-    return Boolean(rawValue) as T;
-  }
-  if (reference instanceof Date) {
-    return rawValue ? (new Date(rawValue as Date) as T) : undefined;
-  }
+  return convertValue(reference, rawValue) as T | undefined;
+}
 
-  return rawValue as T;
+const LinkMessage = styled('p').withConfig({ componentId: 'jbgen-oracle-LinkMessage' })`
+  padding: 1em;
+  border: solid 1px ${THEME[2]};
+  border-radius: 0.4em;
+  background: #fff0f3;
+  color: ${THEME[0]};
+`;
+
+/** Changes the link of the page, without a new entry in the history for each change. */
+function writeHash(hash: string): void {
+  const [page] = window.location.href.split('#');
+  try {
+    window.history.replaceState(window.history.state, '', `${page}#${hash}`);
+  } catch {
+    // Browsers limit the number of these calls, and some frames don't allow them.
+    window.location.hash = hash;
+  }
 }
 
 function ExpressionInput<T extends IExpressionNote>({
@@ -332,16 +308,22 @@ function ExpressionInput<T extends IExpressionNote>({
     changeHandler(e as React.ChangeEvent);
   };
   if (Array.isArray(selections)) {
+    const isUnknown = data[name] !== undefined && !selections.some((s) => isSameValue(s, data[name]));
     return (
       <select
         ref={reference}
         name={name.toString()}
-        value={selections.findIndex((s) => s === expression)}
+        value={isUnknown ? 'unknown' : selections.findIndex((s) => isSameValue(s, expression))}
         onInput={loser}
         onPaste={onPaste}
         className={data[name] === undefined ? 'empty' : ''}
       >
         <option value="">-none</option>
+        {isUnknown ? (
+          <option value="unknown" disabled>
+            {`${data[name]} (not available)`}
+          </option>
+        ) : null}
         {selections.map((str, i) => (
           <option key={i} value={i}>
             {str?.toString()}
@@ -548,10 +530,8 @@ function Head<T extends IExpression, K extends StringKeyOf<T> = StringKeyOf<T>>(
         let display: string;
         if (value === undefined) {
           display = '-empty-';
-        } else if (value === Infinity) {
-          display = 'Infinity';
-        } else if (typeof value === 'number' && isNaN(value as number)) {
-          display = 'NaN';
+        } else if (typeof value === 'number') {
+          display = Object.is(value, -0) ? '-0' : String(value);
         } else {
           display = JSON.stringify(value);
         }
@@ -614,46 +594,95 @@ export function TestOracle<
   const triggersRows = new Array(rows.length); //.fill(new Array(cols.length))
   const triggersCols = new Array(cols.length); //.fill(new Array(cols.length))
 
-  const compressed = btoa(
-    String.fromCharCode.apply(
-      null,
-      pako.deflate(
-        JSON.stringify([cols, rows], (k, v) => {
-          if (typeof colSelections[k] === 'number') {
-            if (v === Infinity) {
-              return 'Infinity';
-            }
-            if (isNaN(v)) {
-              return 'NaN';
-            }
-            return Number(v);
-          }
-          return v;
-        })
-      ) as any
-    )
-  );
+  const [linkMessage, setLinkMessage] = useState<string>();
+  // The link that the page has read or written, to notice another one.
+  const currentHash = useRef<string>();
+  // The table that the page shows instead of the one of a damaged link, which stays until something is changed.
+  const replacement = useRef<string>();
+  const compressed = encodeTable(cols, rows, colSelections);
 
-  useEffect(() => {
-    const [colsRestored, rowsRestored] = restoreHash(colSelections);
-    if (rowsRestored.length) {
-      setRows(rowsRestored);
-    } else {
-      setRows(defaultRows.map((item) => ({ expression: item })));
+  /** Writes the table to the link. The values are changed in place, so the last rendered link can be an old one. */
+  const updateLink = (): void => {
+    const hash = encodeTable(cols, rows, colSelections);
+    if (currentHash.current === undefined || hash === replacement.current) {
+      return;
+    }
+    replacement.current = undefined;
+    if (window.location.hash !== `#${hash}`) {
+      writeHash(hash);
+    }
+    currentHash.current = hash;
+  };
+
+  /** @param current the table to keep when the link has none that can be read, or nothing for the default one. */
+  const openLink = (current?: { cols: typeof cols; rows: typeof rows }): void => {
+    const { hash } = window.location;
+    const table = decodeTable(hash, colSelections);
+    const isIncomplete = table === 'incomplete';
+    const {
+      cols: linkCols = [],
+      rows: linkRows = [],
+      unknownValues = []
+    } = isIncomplete || !table ? {} : table;
+    currentHash.current = normalizeHash(hash);
+    if (current && (isIncomplete || !table)) {
+      if (isIncomplete) {
+        replacement.current = encodeTable(current.cols, current.rows, colSelections);
+        setLinkMessage(`${INCOMPLETE_LINK} The page still has the table from before.`);
+      }
+      return;
     }
 
-    if (colsRestored.length) {
-      setCols(colsRestored);
+    const getHeads = (heads: typeof linkCols, defaults: Partial<E>[]): { expression: Partial<E> }[] =>
+      heads.length > 0
+        ? (heads as { expression: Partial<E> }[])
+        : defaults.map((item) => ({ expression: { ...item } }));
+    const newCols = getHeads(linkCols, defaultCols);
+    const newRows = getHeads(linkRows, defaultRows);
+    replacement.current = isIncomplete ? encodeTable(newCols, newRows, colSelections) : undefined;
+    setCols(newCols);
+    setRows(newRows);
+    if (isIncomplete) {
+      setLinkMessage(`${INCOMPLETE_LINK} This is the default table.`);
     } else {
-      setCols(defaultCols.map((item) => ({ expression: item })));
+      setLinkMessage(
+        unknownValues.length > 0
+          ? `The link has values that this page does not offer: ${unknownValues.join(', ')}.`
+          : undefined
+      );
+    }
+  };
+
+  useEffect(() => {
+    // The defaults can be new arrays each time that the page renders, which must not replace the table.
+    if (cols.length === 0 || rows.length === 0) {
+      openLink();
     }
   }, [defaultCols, defaultRows]);
 
   useEffect(() => {
-    if (window?.location?.hash !== undefined) {
-      window.location.hash = compressed;
+    if (cols.length > 0 || rows.length > 0) {
+      updateLink();
     }
   }, [compressed]);
+
+  useEffect(() => {
+    const hashHandler = (): void => {
+      if (normalizeHash(window.location.hash) === currentHash.current) {
+        return;
+      }
+      const isTable = typeof decodeTable(window.location.hash, colSelections) === 'object';
+      openLink({ cols, rows });
+      if (isTable) {
+        setEditingHead(undefined);
+        setCommonColProperty(undefined);
+        setSelection([]);
+        setResult(undefined);
+      }
+    };
+    window.addEventListener('hashchange', hashHandler);
+    return () => window.removeEventListener('hashchange', hashHandler);
+  });
 
   const pasteHandler = (clip: React.ClipboardEvent): void => {
     const text = clip.clipboardData.getData('text/plain');
@@ -665,7 +694,8 @@ export function TestOracle<
     }
     const values = text.split(/\r?\n/);
     const selection = colSel[editingKey] as E[K] | EditorSelectionRelation<E>[];
-    if (!selection) {
+    // 0 and '' are the types of a column too.
+    if (selection === undefined) {
       return;
     }
 
@@ -677,7 +707,8 @@ export function TestOracle<
         // return;
       }
       nodes[idx] = <i>{val}</i>;
-      if (!val) {
+      // A lonely `-` is the start of a number only while typing.
+      if (!val || val.trim() === '-') {
         return;
       }
       let parsed: IExpressionValue | undefined;
@@ -796,6 +827,7 @@ export function TestOracle<
     } else {
       refreshHead();
     }
+    updateLink();
   };
 
   const selected = (row: number, col: number): number => {
@@ -940,6 +972,7 @@ export function TestOracle<
 
   return (
     <>
+      {linkMessage ? <LinkMessage role="alert">{linkMessage}</LinkMessage> : null}
       <Toolbox>
         <button type="button" onClick={run}>
           run

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /* eslint-disable @ttfe/@typescript-eslint/no-unnecessary-condition */
 import * as ts from 'typescript';
+import { normalizeStepText } from '../step-text';
 import { IStepKey, Step } from '../types';
 export * from '../types';
 type ISearchableExpression =
@@ -59,6 +60,33 @@ function compareNodes(node1: ts.Node, node2: ts.Node): boolean {
   return true;
 }
 
+/** Whether a statement is `return 'pending'`, which gen-test writes for the steps that are not implemented. */
+function isReturnPending(statement: ts.Statement): boolean {
+  return (
+    ts.isReturnStatement(statement) &&
+    !!statement.expression &&
+    ts.isStringLiteralLike(statement.expression) &&
+    statement.expression.text === 'pending'
+  );
+}
+
+/** The blocks of an `if`, a loop or a `try`, in the order of the code. */
+function getNestedBlocks(statement: ts.Statement | undefined): ts.Block[] {
+  if (!statement) {
+    return [];
+  } else if (ts.isBlock(statement)) {
+    return [statement];
+  } else if (ts.isIfStatement(statement)) {
+    return [...getNestedBlocks(statement.thenStatement), ...getNestedBlocks(statement.elseStatement)];
+  } else if (ts.isIterationStatement(statement, false)) {
+    return getNestedBlocks(statement.statement);
+  } else if (ts.isTryStatement(statement)) {
+    const { tryBlock, catchClause, finallyBlock } = statement;
+    return [tryBlock, catchClause?.block, finallyBlock].flatMap(getNestedBlocks);
+  }
+  return [];
+}
+
 function searchCallName(node: ISearchableExpression): string | string[] | void {
   if (ts.isParenthesizedExpression(node) && ts.isBinaryExpression(node.expression)) {
     return searchCallName(node.expression.right as ts.Identifier | ts.ParenthesizedExpression);
@@ -74,6 +102,16 @@ function searchCallName(node: ISearchableExpression): string | string[] | void {
   }
 }
 
+/** The call of a statement: `a();`, `await a();`, `return a();` or `return await a();`. */
+function getCallOfStatement(node: ts.Node): ts.CallExpression | undefined {
+  if (!ts.isExpressionStatement(node) && !ts.isReturnStatement(node)) {
+    return undefined;
+  }
+  const { expression } = node;
+  const awaited = expression && ts.isAwaitExpression(expression) ? expression.expression : expression;
+  return awaited && ts.isCallExpression(awaited) ? awaited : undefined;
+}
+
 function traverseArguments(
   arrArgsMap: ISearchCallSchema[0],
   callExpression: ts.CallExpression,
@@ -82,7 +120,11 @@ function traverseArguments(
   const contextCallExpression = {} as IArgumentsSearchContext;
   for (let argIndex = 0; argIndex < arrArgsMap.arguments.length; argIndex++) {
     const argMapTo = arrArgsMap.arguments[argIndex];
-    const currentArgument = callExpression.arguments[argIndex];
+    // `undefined` for test.todo('...'), test.each`...` and code with syntax errors.
+    const currentArgument = callExpression.arguments?.[argIndex] as ts.Expression | undefined;
+    if (!currentArgument) {
+      continue;
+    }
     if (argMapTo.callback) {
       argMapTo.callback(currentArgument, callExpression, contextCallExpression);
     }
@@ -102,8 +144,8 @@ function traverseChildren(
   ts.visitEachChild(
     node,
     (subNode) => {
-      if (ts.isExpressionStatement(subNode) && ts.isCallExpression(subNode.expression)) {
-        const callExpression = subNode.expression;
+      const callExpression = getCallOfStatement(subNode);
+      if (callExpression) {
         const name = searchCallName(callExpression.expression as ISearchableExpression);
         for (let i = 0; i < signatures.length; i++) {
           const arrArgsMap = signatures[i];
@@ -113,9 +155,19 @@ function traverseChildren(
 
           if (name === arrArgsMap.keyword) {
             // there is a match
+            arrArgsMap.onCall?.(callExpression, subNode);
             traverseArguments(arrArgsMap, callExpression, context);
 
             if (arrArgsMap.chain) {
+              const { expression } = callExpression;
+              if (
+                ts.isTaggedTemplateExpression(expression) &&
+                ts.isPropertyAccessExpression(expression.tag)
+              ) {
+                const { escapedText } = expression.tag.name;
+                arrArgsMap.chain.find(({ keyword }) => keyword === escapedText)?.onTemplate?.(expression);
+                return subNode;
+              }
               let subExpression: ts.CallExpression | ts.PropertyAccessExpression = callExpression;
               while (subExpression.expression) {
                 if (ts.isPropertyAccessExpression(subExpression.expression)) {
@@ -133,9 +185,41 @@ function traverseChildren(
           }
         }
       }
+      // The code is only read. Leaving out a node breaks the ones that need it, such as an arrow function.
+      return subNode;
     },
     context
   );
+}
+
+/**
+ * The text of a title. Expressions are kept as parameters: `value of ${a}` is "value of <a>".
+ */
+export function getTitle(node: ts.Expression): string {
+  if (ts.isStringLiteralLike(node)) {
+    return node.text;
+  } else if (ts.isTemplateExpression(node)) {
+    return (
+      node.head.text +
+      node.templateSpans.map((sp) => `<${sp.expression.getText()}>${sp.literal.text}`).join('')
+    );
+  }
+  return `<${node.getText()}>`;
+}
+
+/**
+ * The syntax errors of the code, i.e. `6:19: Expression expected.` with the line and the character.
+ * The steps after a syntax error may be missing.
+ */
+export function getSyntaxErrors(source: string, fileName: string): string[] {
+  const { diagnostics = [] } = ts.transpileModule(source, { fileName, reportDiagnostics: true });
+  return diagnostics.flatMap(({ file, start, messageText }) => {
+    if (!file || start === undefined) {
+      return [];
+    }
+    const { line, character } = file.getLineAndCharacterOfPosition(start);
+    return [`${line + 1}:${character + 1}: ${ts.flattenDiagnosticMessageText(messageText, ' ')}`];
+  });
 }
 
 export type ICallbackOnFunctionExpression = (
@@ -150,6 +234,10 @@ export type IArgumentsSearchContext = {
 };
 export type ISearchExpressionSchema = {
   keyword: string;
+  /** Called for the template table of `` test.each`...` ``. */
+  onTemplate?: (template: ts.TaggedTemplateExpression) => void;
+  /** Called once for each call, also when it has no arguments. */
+  onCall?: (callExpression: ts.CallExpression, statement: ts.Node) => void;
   arguments: { callback?: ICallbackOnFunctionExpression; searchCallSchema?: ISearchCallSchema }[];
   chain?: ISearchCallSchema;
 };
@@ -181,7 +269,7 @@ export const customTransformerFactory: (
 export class Transpile {
   /**
    * The search schema for Jest to Gherkin transpilation. It looks for `describe`, `test`, `it` function calls.
-   * And ``@When ...``, `@Then ...`, `@Given ...` comments.
+   * And ``@When ...``, `@Then ...`, `@Given ...` comments, and `@And ...`, `@But ...`, `@* ...` that continue them.
    */
   searchSchema!: ISearchCallSchema;
   /**
@@ -189,6 +277,10 @@ export class Transpile {
    */
   source: string = '';
   sourceFile?: ts.SourceFile;
+  /** The syntax errors of the last transpiled tests, with their positions. The steps after them may be missing. */
+  public get syntaxErrors(): string[] {
+    return this.sourceFile ? getSyntaxErrors(this.source, this.sourceFile.fileName) : [];
+  }
   /**
    * The retrieved step.
    * During the transpilation, steps are pushed into this array.
@@ -200,8 +292,9 @@ export class Transpile {
    */
   public get steps(): Step[] {
     return this.output.map((s) => {
-      const { key, value, host, parent, pos, examples } = s;
-      return { key, value, host, parent, pos, examples };
+      const { key, value, host, parent, pos, examples, codeColumns } = s;
+      const isPending = s.isPending || s.sourceCode?.statements?.some(isReturnPending) || undefined;
+      return { key, value, host, parent, pos, examples, codeColumns, isPending };
     });
   }
   public get uniqueSteps(): Step[] {
@@ -283,6 +376,7 @@ export class Transpile {
           }
           step.parent = parent.value;
           parent.examples = step.examples;
+          parent.codeColumns = step.codeColumns;
           break;
         }
         default:
@@ -433,39 +527,62 @@ export class Transpile {
 
   /**
    * Traverse the block to find comments that match `@When ...`, `@Then ...`, `@Given ...`.
+   * `@And ...`, `@But ...` and `@* ...` get the keyword of the step before them, or Given if there is none, as in Gherkin.
    * @param block {ts.Block} The block to be traversed. Usually the body of a function expression.
    * @param _lastItem {Step} The last step found. Used to accumulate source code.
+   * @param isNested {boolean} Whether the block is a part of a statement, such as `if`.
    * @returns {Step[]} The retrieved steps from comments.
    */
-  getComments(block: ts.Block, _lastItem?: Step): Transpile['output'] {
+  getComments(block: ts.Block, _lastItem?: Step, isNested: boolean = false): Transpile['output'] {
     const ret: Transpile['output'] = [];
     let lastItem = _lastItem;
-    block.statements.forEach((fnHandler) => {
-      const commentRange = ts.getLeadingCommentRanges(this.input, fnHandler.getFullStart());
-
-      commentRange?.forEach((range) => {
+    // Nothing is tested yet when a test has only comments.
+    const isEmptyTest = block.statements.length === 0 && !isNested;
+    const addSteps = (commentsPos: number, end: number, hasCode: boolean): void => {
+      // The start of the comments of the current step, when no code follows them. The ones in a nested block are
+      // a part of its code.
+      let start = commentsPos;
+      const addComments = (endOfComments: number): void => {
+        const step = ret[ret.length - 1] ?? lastItem;
+        const comment = this.input.substring(start, endOfComments).trimEnd();
+        if (!hasCode && !isNested && comment && step?.sourceCode) {
+          step.sourceCode.comment = comment;
+        }
+        start = endOfComments;
+      };
+      ts.getLeadingCommentRanges(this.input, commentsPos)?.forEach((range) => {
         const strComment = this.input.substring(range.pos, range.end);
-        const keywords = strComment?.match(/^\s*?\/\/\s*?@(When|Then|Given) (.+[^\s])\s*?$/);
+        const keywords = strComment.match(/^\s*?\/\/\s*?@(When|Then|Given|And|But|\*) (.+[^\s])\s*?$/);
         if (!keywords) {
-          return strComment;
+          return;
         }
 
+        addComments(range.pos);
+        const keyword = keywords[1];
+        const isConjunction = keyword === 'And' || keyword === 'But' || keyword === '*';
+        const previousKey = (ret[ret.length - 1] ?? lastItem)?.key;
+        const inheritedKey = previousKey === 'When' || previousKey === 'Then' ? previousKey : 'Given';
         ret.push({
-          key: keywords[1] as IStepKey,
-          value: keywords[2],
+          key: isConjunction ? inheritedKey : (keyword as IStepKey),
+          conjunction: isConjunction ? keyword : undefined,
+          value: normalizeStepText(keywords[2]),
           pos: {
             start: this.parsePosition(range.pos),
-            end: this.parsePosition(fnHandler.end)
+            end: this.parsePosition(end)
           },
           sourceCode: {
             fullText: '',
             imports: [],
             exports: [],
             statements: []
-          }
+          },
+          isPending: isEmptyTest || undefined
         });
-        return strComment;
       });
+      addComments(end);
+    };
+    block.statements.forEach((fnHandler) => {
+      addSteps(fnHandler.getFullStart(), fnHandler.end, true);
 
       lastItem = ret[ret.length - 1] ?? lastItem;
       if (lastItem) {
@@ -489,10 +606,15 @@ export class Transpile {
           );
         }
       }
-      if (ts.isIfStatement(fnHandler) && ts.isBlock(fnHandler.thenStatement)) {
-        ret.push(...this.getComments(fnHandler.thenStatement, lastItem));
-      }
+      getNestedBlocks(fnHandler).forEach((nestedBlock) => {
+        // The code before the first comment of the block already belongs to the last step, as a part of the statement.
+        const previous = ret[ret.length - 1] ?? lastItem;
+        const context = previous && { ...previous, sourceCode: undefined };
+        ret.push(...this.getComments(nestedBlock, context, true));
+      });
     });
+    // The comments after the last statement have no code.
+    addSteps(block.statements.length > 0 ? block.statements.end : block.getStart() + 1, block.end - 1, false);
     return ret.flat();
   }
 
@@ -503,18 +625,7 @@ export class Transpile {
    */
   callbackOnStringArgumentFactory: (name: IStepKey) => ICallbackOnFunctionExpression = (name) => {
     return (expressionOfArg, callExpression, context) => {
-      let argValue: string;
-      if (ts.isStringLiteral(expressionOfArg) || ts.isNoSubstitutionTemplateLiteral(expressionOfArg)) {
-        argValue = expressionOfArg.text;
-      } else if (ts.isTemplateExpression(expressionOfArg)) {
-        argValue =
-          expressionOfArg.head.text +
-          expressionOfArg.templateSpans
-            .map((sp) => `<${sp.expression.getText()}>${sp.literal.text}`)
-            .join('');
-      } else {
-        return;
-      }
+      const argValue = getTitle(expressionOfArg);
       let k: IStepKey, v: string;
       const matchedValue = argValue.match(/^(When|Then|Given) (.+)$/);
       if (matchedValue) {
@@ -561,8 +672,8 @@ export class Transpile {
     const stepOfCurrentFunction = callContext.stepOfCurrentFunction as Step;
     const param = expressionOfArg as ts.FunctionExpression;
 
-    if (!param.body) {
-      console.error('Argument type is not functionExpression', ts.SyntaxKind[param.kind]);
+    // The function can also be a reference, or an arrow function without a block: `() => expect(1).toBe(1)`.
+    if (!ts.isFunctionLike(param) || !param.body || !ts.isBlock(param.body)) {
       return;
     }
 
@@ -607,13 +718,13 @@ export class Transpile {
 
   /**
    * TypeScript Transpiler for Jest code.
-   * Note: If the `fileName` in `options` does not end with `.test.ts`, it works as an ordinary TypeScript transpiler.
+   * Note: If the `fileName` in `options` does not end with `.test.ts` or `.test.tsx`, it is an ordinary TypeScript transpiler.
    * @param input {string} Jest source code in TypeScript
    * @param options TS transpiler options, i.e { fileName: 'index.test.ts' }
    * @returns {Transpiler} Transpiler class
    */
   transpile(input: string, options: ts.TranspileOptions = {}): ts.TranspileOutput {
-    if (options.fileName?.match(/\.test\.ts$/)) {
+    if (options.fileName?.match(/\.test\.tsx?$/)) {
       this.input = input;
       const raw = ts.transpileModule(this.input, {
         ...options,

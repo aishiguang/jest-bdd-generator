@@ -1,0 +1,85 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Require Node.js 20 or later, and update Cucumber to version 12",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Use the Jest of the project instead of a bundled Jest 27, so that newer test environments such as js-dom work. `jest` (24.9 to 30) is now a peer dependency, and `ts-jest` is no longer installed. If your project does not have its own, run `npm install --save-dev jest ts-jest`, and add `jest-environment-jsdom` if your tests use js-dom. The peer dependencies of the web UI are optional: projects that use the web UI must install `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report exits with code 1 when a scenario fails, is undefined or has no Jest result, and writes a report with the error when Jest can't run the tests",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report accepts special characters in step comments, and matches numeric examples to their own Jest result",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test finds or creates ./tests/<feature name>.test.ts when pathTestsInput is not specified, creates the specified tests file when it does not exist, and generates plain test() for scenarios without examples",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Add the command `jbgen`, short for `jest-bdd-generator`, with the subcommands report, doc, test and comments, such as `npx jbgen report`",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report supports several test files that share steps, reports failures in hooks and timeouts as failed instead of passed, and reads boolean, null and mixed examples",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-doc writes valid Gherkin, with the examples after the steps, so that gen-report can use its output",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Accept paths without a leading ./ in all commands",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Commands show a short message instead of crashing when a path is missing, a file is invalid or a folder has other files in it. They accept a folder as pathOutput, warn about unknown options, and list their options with --help",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Support all styles of Jest tests, such as test.todo(), titles and examples in variables, and arrow functions without braces",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test accepts Examples with empty cells, several tables and any column name",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-doc names the feature file after the specified tests file, and does not replace a feature file when there are no tests",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report shows steps that still have the `return 'pending'` of gen-test as pending instead of passed. Pending steps do not change the exit code",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The cells of Examples are JavaScript or JSON in all commands: `hello` is an identifier that the tests define, and `\"hello\"` is a string. The commands explain the rule when a cell breaks it",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "All commands read `//@And`, `//@But` and `//@*` comments as steps that continue the step before them. They were ignored before, so gen-report showed those steps as undefined",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

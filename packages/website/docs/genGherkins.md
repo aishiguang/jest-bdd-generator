@@ -14,8 +14,12 @@ If you're migrating from an existing project, the API can automatically generate
 ## API Usage
 To generate a Gherkin document from test cases, use the following command:
 ```bash
-npx gen-doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature
+npx jbgen doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature
 ```
+
+In the generated `Examples`, text has quotes, and identifiers and other expressions don't. See [Cells of Examples](./exampleCells.md).
+
+**Known limit:** a tests file needs a single `describe()`. Each `describe()` becomes a `Feature:`, also one inside of another, and a feature file can only have one. If the feature file already exists, `jbgen doc` does not replace it and tells you why. Give each `describe()` its own tests file.
 
 ## Web UI
 Try our demo Web UI for generating Gherkin files [here](/demos/fullImplement):

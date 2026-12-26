@@ -1,0 +1,15 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test warns about new or renamed steps in the other tests files of a feature",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test does not generate the scenarios of the other tests files again when pathTestsInput is one file of a series",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

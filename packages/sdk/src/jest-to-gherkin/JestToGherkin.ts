@@ -1,8 +1,120 @@
 import ts from 'typescript';
-import { ExampleStep, Step } from '../types';
-import { ISearchExpressionSchema, Transpile } from '../transpiler';
+import { ExampleStep, ExampleValue, Step } from '../types';
+import { toSingleLine } from '../single-line';
+import { getTitle, ISearchExpressionSchema, Transpile } from '../transpiler';
 export type { ICallbackOnFunctionExpression, Transpile } from '../transpiler';
 export * from '../types';
+/** The value of a literal, or nothing for other expressions, such as an identifier or an array. */
+function getLiteral(node: ts.Expression): ExampleValue | undefined {
+  if (ts.isStringLiteralLike(node)) {
+    return node.text;
+  } else if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) {
+    return node.kind === ts.SyntaxKind.TrueKeyword;
+  } else if (node.kind === ts.SyntaxKind.NullKeyword) {
+    return null;
+  }
+  const isNegative = ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken;
+  const text = node.getText();
+  const isNumber = ts.isNumericLiteral(node) || (isNegative && ts.isNumericLiteral(node.operand));
+  return isNumber && /^-?\d*\.?\d+(e[+-]?\d+)?$/i.test(text) ? Number(text) : undefined;
+}
+
+/** The names and values of one example. */
+type Row = { name: string; value: ts.Expression }[];
+
+/** Removes what does not change the value, such as `as const` and parentheses. */
+function unwrap(node: ts.Expression): ts.Expression {
+  return ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isTypeAssertionExpression(node) ||
+    ts.isNonNullExpression(node)
+    ? unwrap(node.expression)
+    : node;
+}
+
+/** The array of an expression: the array itself, or the `const` with this name that is the closest one around it. */
+function getArray(node: ts.Expression): ts.ArrayLiteralExpression | undefined {
+  const expression = unwrap(node);
+  if (ts.isArrayLiteralExpression(expression)) {
+    return expression;
+  } else if (!ts.isIdentifier(expression)) {
+    // The values of a function or a property are not known here.
+    return undefined;
+  }
+  for (let scope: ts.Node = expression; scope; scope = scope.parent) {
+    if (ts.isSourceFile(scope) || ts.isBlock(scope)) {
+      const declaration = scope.statements
+        .filter(ts.isVariableStatement)
+        .flatMap(({ declarationList }) => [...declarationList.declarations])
+        .find(({ name }) => ts.isIdentifier(name) && name.text === expression.text);
+      if (declaration) {
+        const isConst = (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
+        const value = isConst && declaration.initializer ? unwrap(declaration.initializer) : undefined;
+        return value && ts.isArrayLiteralExpression(value) ? value : undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Reads the rows of `test.each([])`. Rows without names have the names of the parameters of the test. */
+function getRows(node: ts.Expression, each: ts.CallExpression): Row[] {
+  const test = ts.isCallExpression(each.parent) ? each.parent.arguments[1] : undefined;
+  const parameters = test && ts.isFunctionLike(test) ? [...test.parameters] : [];
+  return (getArray(node)?.elements ?? []).map((element) => {
+    const row = unwrap(element);
+    if (ts.isObjectLiteralExpression(row)) {
+      return row.properties.flatMap((property) => {
+        const isShorthand = ts.isShorthandPropertyAssignment(property);
+        if (!isShorthand && !ts.isPropertyAssignment(property)) {
+          return [];
+        }
+        const { name } = property;
+        return {
+          name: ts.isStringLiteral(name) ? name.text : name.getText(),
+          value: isShorthand ? property.name : property.initializer
+        };
+      });
+    }
+    const values = ts.isArrayLiteralExpression(row) ? [...row.elements] : [row];
+    return ts.isSpreadElement(row)
+      ? []
+      : values.flatMap((value, i) => {
+          const name = parameters[i]?.name;
+          return name && ts.isIdentifier(name) && !parameters[i].dotDotDotToken
+            ? { name: name.text, value }
+            : [];
+        });
+  });
+}
+
+/** Reads the rows of a template table, where the first line has the names. */
+function getRowsOfTemplate({ template }: ts.TaggedTemplateExpression): Row[] {
+  if (!ts.isTemplateExpression(template)) {
+    return [];
+  }
+  const names = template.head.text
+    .trim()
+    .split('|')
+    .map((name) => name.trim());
+  const values = template.templateSpans.map(({ expression }) => expression);
+  const rows: Row[] = [];
+  for (let i = 0; i < values.length; i += names.length) {
+    rows.push(values.slice(i, i + names.length).map((value, column) => ({ name: names[column], value })));
+  }
+  return rows;
+}
+
+/** Formats a value the way that the cells of `Examples` are read: as JSON or source code, with the escapes of Gherkin tables. */
+function toTableCell(value: ExampleValue | undefined, isCode: boolean = false): string {
+  // The rows of `test.each()` can have different properties.
+  return (value === undefined ? '' : isCode ? String(value) : JSON.stringify(value)).replace(
+    /[\\|]/g,
+    '\\$&'
+  );
+}
+
 /**
  * TypeScript compiler for transpiling tests in Jest.
  * After it transpile an input, the instance stores the extracted information.
@@ -17,43 +129,10 @@ export class JestToGherkin extends Transpile {
       chain: [
         {
           keyword: 'each',
+          onTemplate: (template) => this.addExamples(getRowsOfTemplate(template), template),
           arguments: [
             {
-              callback: (nodeExamples, call, ctx) => {
-                const examples = (nodeExamples as ts.ArrayLiteralExpression).elements.map((nodeObj) => {
-                  const ret: Record<string, string | number> = {};
-                  if (ts.isObjectLiteralExpression(nodeObj)) {
-                    nodeObj.properties.forEach((nodeProp) => {
-                      if (ts.isPropertyAssignment(nodeProp)) {
-                        const rawLiteral = nodeProp.initializer.getText();
-                        let keyName = nodeProp.name.getText();
-                        if (ts.isStringLiteral(nodeProp.name)) {
-                          keyName = keyName.substring(1, keyName.length - 1);
-                        }
-                        if (ts.isNumericLiteral(nodeProp.initializer)) {
-                          ret[keyName] = Number(rawLiteral);
-                        } else if (ts.isPrefixUnaryExpression(nodeProp.initializer)) {
-                          ret[keyName] = -Number(nodeProp.initializer.operand.getFullText());
-                        } else if (ts.isStringLiteral(nodeProp.initializer)) {
-                          ret[keyName] = rawLiteral.substring(1, rawLiteral.length - 1);
-                        } else {
-                          ret[keyName] = rawLiteral;
-                        }
-                      }
-                    });
-                  }
-                  return ret;
-                });
-                this.output.push({
-                  key: 'Examples',
-                  value: ((call.parent as ts.CallExpression).arguments[0] as ts.StringLiteral).text,
-                  examples,
-                  pos: {
-                    start: this.parsePosition(call.pos),
-                    end: this.parsePosition(call.end)
-                  }
-                });
-              }
+              callback: (nodeExamples, call) => this.addExamples(getRows(nodeExamples, call), call)
             }
           ]
         }
@@ -67,21 +146,17 @@ export class JestToGherkin extends Transpile {
           searchCallSchema: [
             {
               keyword: 'expect',
-              arguments: [
-                {
-                  callback: (node, call, ctx) => {
-                    this.output.push({
-                      key: 'Then',
-                      value: call.parent.getText(),
-                      pos: {
-                        start: this.parsePosition(call.pos),
-                        end: this.parsePosition(call.end)
-                      }
-                    });
-                    return node;
+              arguments: [],
+              onCall: (call, statement) => {
+                this.output.push({
+                  key: 'Then',
+                  value: toSingleLine(statement),
+                  pos: {
+                    start: this.parsePosition(call.pos),
+                    end: this.parsePosition(call.end)
                   }
-                }
-              ]
+                });
+              }
             }
           ]
         }
@@ -114,22 +189,58 @@ export class JestToGherkin extends Transpile {
     this.searchSchema = [searchDescribeFunction];
   }
 
+  /** Adds the examples of `test.each()`. Rows without names have no header for the table. */
+  private addExamples(rows: Row[], each: ts.Expression): void {
+    const title = ts.isCallExpression(each.parent) ? each.parent.arguments[0] : undefined;
+    if (!title || !rows.some((row) => row.length > 0)) {
+      return;
+    }
+    const codeColumns: string[][] = [];
+    const examples = rows.map((row) => {
+      const ret: Record<string, ExampleValue> = {};
+      const codeOfRow: string[] = [];
+      codeColumns.push(codeOfRow);
+      row.forEach(({ name, value }) => {
+        const literal = getLiteral(value);
+        if (literal === undefined) {
+          ret[name] = toSingleLine(value);
+          codeOfRow.push(name);
+        } else {
+          ret[name] = literal;
+        }
+      });
+      return ret;
+    });
+    this.output.push({
+      key: 'Examples',
+      value: getTitle(title),
+      examples,
+      codeColumns,
+      pos: {
+        start: this.parsePosition(each.pos),
+        end: this.parsePosition(each.end)
+      }
+    });
+  }
+
   /**
    * Based on the Jest testing structure and comments, output Gherkin code.
    * @returns {string} Gherkin code in string.
    */
   outputCode(): ReturnType<Transpile['outputCode']> {
-    this.output = this.output.sort((a, b) => {
-      const startA = a.pos.start;
-      const startB = b.pos.start;
-      if (startA.line < startB.line) {
-        return -1;
-      } else if (startA.line === startB.line) {
-        return startA.character < startB.character ? -1 : 1;
-      } else {
-        return 1;
-      }
-    });
+    // `test.each()` has its examples before the test, but Gherkin has them after the steps.
+    const getSortPosition = (step: Step): number => {
+      const scenario =
+        step.key === 'Examples' &&
+        this.output.find(
+          (s) => s.key === 'Scenario' && s.value === step.value && s.pos.start.pos > step.pos.start.pos
+        );
+      return scenario ? scenario.pos.end.pos : step.pos.start.pos;
+    };
+    this.output = this.output
+      .map((step) => ({ step, position: getSortPosition(step) }))
+      .sort((a, b) => a.position - b.position)
+      .map(({ step }) => step);
 
     const fileHeadJest: string[] = [];
     this.output.reduce(
@@ -142,22 +253,19 @@ export class JestToGherkin extends Transpile {
             displayValue = step.value;
             break;
           case 'Scenario':
-            displayKey = `\nScenario `;
-            if (step.examples) {
-              displayKey += `Outline: `;
-            }
+            displayKey = step.examples ? `\nScenario Outline: ` : `\nScenario: `;
             displayValue = step.value;
             break;
           case 'Given':
           case 'Then':
           case 'When':
-            displayKey = `  ${prevstep?.key === step.key ? 'And' : step.key} `;
+            displayKey = `  ${prevstep?.key === step.key ? (step.conjunction ?? 'And') : step.key} `;
             displayValue = step.value;
             break;
           case 'Examples':
             const MIN_WITH = 8;
             const examples = (step as ExampleStep).examples;
-            const header = Object.keys(examples[0]);
+            const header = [...new Set(examples.flatMap((row) => Object.keys(row)))];
             const widthsCols = new Array(header.length);
             widthsCols.fill(MIN_WITH);
             const getColMaxWidth = (val: string, i: number): string => {
@@ -173,9 +281,13 @@ export class JestToGherkin extends Transpile {
             };
             const table = [
               header.map((title, i) => getColMaxWidth(title, i)),
-              ...examples.map((val) => header.map((colname, i) => getColMaxWidth(val[colname].toString(), i)))
+              ...examples.map((val, row) =>
+                header.map((colname, i) =>
+                  getColMaxWidth(toTableCell(val[colname], step.codeColumns?.[row]?.includes(colname)), i)
+                )
+              )
             ]
-              .map((row) => row.map(padding).join('|'))
+              .map((row) => `| ${row.map(padding).join('| ')}|`)
               .join('\n');
             displayKey = `Examples:\n`;
             displayValue = table;

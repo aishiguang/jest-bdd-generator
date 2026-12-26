@@ -16,7 +16,7 @@
 ## 1. Generate Comments for Test Code
 Automatically generate comments for the test code using predefined steps:
   ```bash
-  npx gen-comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts
+  npx jbgen comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts
   ```
   - Alternatively, you can use the pre-configured npm script:
     ```bash
@@ -26,7 +26,7 @@ Automatically generate comments for the test code using predefined steps:
 ## 2. Generate Test Code from Gherkin and Predefined Steps
 Generate test code based on Gherkin documents and the predefined steps:
   ```bash
-  npx gen-test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
+  npx jbgen test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
   ```
   - You can also run this using the npm script:
     ```bash
@@ -36,7 +36,7 @@ Generate test code based on Gherkin documents and the predefined steps:
 ## 3. Generate Gherkin Document from Tests
 Generate a Gherkin document from test cases:
   ```bash
-  npx gen-doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature
+  npx jbgen doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature
   ```
   - The npm script is also available:
     ```bash
@@ -46,7 +46,7 @@ Generate a Gherkin document from test cases:
 ## 4. Generate Test Report in HTML
 Generate a report for a successful test:
   ```bash
-  npx gen-report pathTestsInput=./tests/successfulMathRound.test.ts pathFeatureInput=./docs/features/successfulMathRound.feature
+  npx jbgen report pathTestsInput=./tests/successfulMathRound.test.ts pathFeatureInput=./docs/features/successfulMathRound.feature
   ```
   - Alternatively, use the npm script:
     ```bash
@@ -55,7 +55,7 @@ Generate a report for a successful test:
 
 Generate an HTML report for a failing test, which includes failure details and call stacks:
   ```bash
-  npx gen-report pathTestsInput=./tests/failWithF16Round.test.ts pathFeatureInput=./docs/features/failWithF16Round.feature
+  npx jbgen report pathTestsInput=./tests/failWithF16Round.test.ts pathFeatureInput=./docs/features/failWithF16Round.feature
   ```
   - The output will be `failWithF16Round-report.html` saved in the `./docs/reports` folder.
   - or visit [http://127.0.0.1:8080/docs/reports/](http://127.0.0.1:8080/docs/reports/)

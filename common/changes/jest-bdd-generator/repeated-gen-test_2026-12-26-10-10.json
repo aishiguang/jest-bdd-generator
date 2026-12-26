@@ -1,0 +1,15 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test changes nothing when it is called again on its own output, instead of adding the FOUND blocks again",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test keeps the code and the comments of a test that has no step comments",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}
