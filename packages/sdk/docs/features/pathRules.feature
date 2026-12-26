@@ -6,7 +6,8 @@ Feature: path rules for features and tests
   1. A name has parts, and only a dot or a folder separates them. So math.round and math/round are the same name.
   2. A file can be replaced by a series of files or by a folder: math, math.round and math/round.
      A feature and a tests file match when all the parts of one name are the start of the other one.
-  3. Each tests file belongs to the feature with the closest name only.
+  3. Each tests file belongs to the feature with the closest name only. A feature that only has a summary of the features
+     below it takes no tests files away from them.
   4. A folder is read with all of its subfolders, except hidden ones and node_modules.
 
 Scenario: one feature with one or several tests files
@@ -76,6 +77,18 @@ Examples:
     | "user.feature, user.login.feature" | "user.test.ts"          | "user.feature"       |
     | "math.feature, math/round.feature" | "math.round.test.ts"    | "math/round.feature" |
     | "math.feature, math/round.feature" | "math/floor.test.ts"    | "math.feature"       |
+
+Scenario: a feature with only a summary does not take the tests of the features below it
+    Given the feature files math/round.feature and math/floor.feature
+    And one tests file tests/math.test.ts with all of their scenarios
+    When adding a math.feature that has a summary and no scenarios
+    And calling gen-report with <path>
+    Then <scenarios> are still reported as passed
+    And there is no warning that math.feature has no tests
+Examples:
+    | path                               | scenarios      |
+    | "docs/features"                    | "round, floor" |
+    | "docs/features/math/round.feature" | "round"        |
 
 Scenario: the closest name also counts when several files have the scenario
     Given the tests files math.test.ts and math.round.test.ts, which have the same scenario name
