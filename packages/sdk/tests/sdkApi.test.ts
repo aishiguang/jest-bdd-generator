@@ -105,6 +105,23 @@ sdk.${method}(${JSON.stringify(options)}).then(
     return { ...output, printed: `${stdout}${stderr}` };
   }
 
+  /** Runs code that calls the SDK several times in one process, and reads the value that it returns. */
+  function runScript(code: string) {
+    write(
+      'script.cjs',
+      `const { runTests } = require('jest-bdd-generator');
+const fs = require('fs');
+const run = async () => { ${code} };
+run().then((result) => fs.writeFileSync('result.json', JSON.stringify(result)));`
+    );
+    const { stdout, stderr } = runNode(['script.cjs']);
+    const resultFile = path.join(cwd, 'result.json');
+    if (!fs.existsSync(resultFile)) {
+      throw new Error(stderr);
+    }
+    return { result: JSON.parse(fs.readFileSync(resultFile).toString()), printed: `${stdout}${stderr}` };
+  }
+
   /** The files of the project and their content, without the packages it has installed. */
   function readFiles(folder = cwd): Record<string, string> {
     const list = (parent: string): string[] =>
@@ -286,6 +303,80 @@ export const wrong: number = new JestToGherkin().generateComments();
       expect(printed).toContain('3 scenarios (3 passed)');
       expect(result).toBe(true);
       expect(fs.readdirSync(path.join(cwd, 'docs/reports'))).toEqual(['tests-report.html']);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'call runTests again after the code changes',
+    async () => {
+      //@Given a script that calls runTests, makes a test fail, and calls runTests again
+      write('docs/features/math.feature', getFeature('math', 'round'));
+      write('tests/math.test.ts', getTests('math', 'round'));
+      const script = `
+        const first = await runTests();
+        const code = fs.readFileSync('tests/math.test.ts').toString();
+        fs.writeFileSync('tests/math.test.ts', code.replace('toBe(1)', 'toBe(2)'));
+        return [first, await runTests()];`;
+
+      //@When running the script
+      const { result, printed } = runScript(script);
+
+      //@Then the first call resolves to true, and the second one to false
+      expect(result).toEqual([true, false]);
+      expect(printed).toContain('2 steps (2 passed)');
+      expect(printed).toContain('2 steps (1 failed, 1 passed)');
+
+      //@And no step is undefined
+      expect(printed).not.toContain('undefined');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'call runTests for one feature after the other',
+    async () => {
+      //@Given two features with their own tests
+      write('docs/features/math.feature', getFeature('math', 'round', 'floor'));
+      write('tests/math.test.ts', getTests('math', 'round', 'floor'));
+      write('docs/features/text.feature', getFeature('text', 'trim'));
+      write('tests/text.test.ts', getTests('text', 'trim'));
+
+      //@When one process calls runTests for each of them
+      const { result, printed } = runScript(`
+        const first = await runTests({ pathFeatureInput: './docs/features/math.feature' });
+        return [first, await runTests({ pathFeatureInput: './docs/features/text.feature' })];`);
+
+      //@Then both calls resolve to true, and have only the scenarios of their feature
+      expect(result).toEqual([true, true]);
+      expect(printed).toContain('2 scenarios (2 passed)');
+      expect(printed).toContain('1 scenario (1 passed)');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'call runTests before the last call has ended',
+    async () => {
+      //@Given two features, where only the tests of the first one fail
+      write('docs/features/math.feature', getFeature('math', 'round'));
+      write('tests/math.test.ts', getTests('math', 'round').replace('toBe(1)', 'toBe(2)'));
+      write('docs/features/text.feature', getFeature('text', 'trim'));
+      write('tests/text.test.ts', getTests('text', 'trim'));
+
+      //@When one process calls runTests for both at the same time
+      const { result, printed } = runScript(`
+        return Promise.all(['math', 'text'].map((name) =>
+          runTests({ pathFeatureInput: './docs/features/' + name + '.feature' })
+        ));`);
+
+      //@Then the first call resolves to false, and the second one to true
+      expect(result).toEqual([false, true]);
+      expect(printed).toContain('2 steps (1 failed, 1 passed)');
+      expect(printed).toContain('2 steps (2 passed)');
+
+      //@And no step is undefined
+      expect(printed).not.toContain('undefined');
     },
     TIMEOUT
   );
