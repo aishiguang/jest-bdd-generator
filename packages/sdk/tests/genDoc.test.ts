@@ -149,6 +149,61 @@ describe('gen-doc writes the assertions as steps', () => {
     TIMEOUT
   );
 
+  /** An async test. `load()` resolves to 1. */
+  function getAsyncTests(assertions: string) {
+    return getTests(`const load = async () => cart.id;\n    ${assertions}`).replace(
+      `'checkout', () =>`,
+      `'checkout', async () =>`
+    );
+  }
+
+  test.each([
+    { assertion: 'await expect(load()).resolves.toBe(1);' },
+    { assertion: 'await expect(load()).resolves.not.toBeNull();' },
+    { assertion: 'return expect(load()).resolves.toBe(1);' }
+  ])(
+    'assertion of a promise',
+    async ({ assertion }) => {
+      //@Given an async test with <assertion>
+      write(TESTS, getAsyncTests(assertion));
+
+      //@When calling gen-doc and then gen-report with its output
+      genDoc();
+      const { status, output } = genReport();
+
+      //@Then the feature file has the assertion as a step
+      expect(read(FEATURE)).toContain(`  Then ${assertion}`);
+
+      //@And every scenario of the tests is reported as passed
+      expect(output).toContain('1 scenario (1 passed)');
+      expect(status).toBe(0);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'assertion of a promise that fails',
+    async () => {
+      //@Given an async test where the second of two awaited assertions fails
+      write(
+        TESTS,
+        getAsyncTests('await expect(load()).resolves.toBe(1);\n    await expect(load()).resolves.toBe(2);')
+      );
+
+      //@When calling gen-doc and then gen-report with its output
+      genDoc();
+      const { status, output } = genReport();
+
+      //@Then only the second assertion is reported as failed
+      expect(output).toContain('2 steps (1 failed, 1 passed)');
+      expect(output).toContain('✖ And await expect(load()).resolves.toBe(2);');
+
+      //@And the command should exit with an error code
+      expect(status).toBe(1);
+    },
+    TIMEOUT
+  );
+
   test(
     'expression of several lines in the examples',
     async () => {
