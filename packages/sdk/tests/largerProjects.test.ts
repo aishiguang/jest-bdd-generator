@@ -166,19 +166,28 @@ describe('post', () => {
     TIMEOUT
   );
 
-  test.each([{ place: 'at the end of the test' }, { place: 'in an empty test' }])(
+  test(
     'last step comment without code',
-    async ({ place }) => {
-      //@Given a test that ends with a step comment <place>
-      const isEmpty = place === 'in an empty test';
-      const code = isEmpty ? '' : '//@Given a card\n    if (cards < 1) throw new Error();\n\n    ';
+    async () => {
+      //@Given a test with code that ends with a step comment, and a plain comment under it
       write(
         'docs/features/post.feature',
-        `Feature: post\n\nScenario: send\n${isEmpty ? '' : '  Given a card\n'}  Then it is sent\n`
+        'Feature: post\n\nScenario: send\n  Given a card\n  Then it is sent\n'
       );
       write(
         'tests/post.test.ts',
-        `${IMPORTS}const cards = 1;\ndescribe('post', () => {\n  test('send', () => {\n    ${code}//@Then it is sent\n  });\n});\n`
+        `${IMPORTS}
+const cards = 1;
+describe('post', () => {
+  test('send', () => {
+    //@Given a card
+    if (cards < 1) throw new Error(); // no card
+
+    //@Then it is sent
+    // The post office checks this.
+  });
+});
+`
       );
 
       //@When calling jbgen report, jbgen doc and jbgen test
@@ -193,9 +202,82 @@ describe('post', () => {
       //@And the feature file has the step
       expect(read('out.feature')).toMatch(/^ *Then it is sent$/m);
 
-      //@And the generated tests keep the comment and have no TODO
+      //@And the generated tests keep both comments and have no TODO
+      expect(generated).toMatch(/\/\/@Then it is sent\s+\/\/ The post office checks this\./);
       expect(generated.match(/\/\/@Then it is sent/g)).toHaveLength(1);
+      expect(generated.match(/\/\/ no card/g)).toHaveLength(1);
       expect(generated).not.toContain('TODO');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'test with step comments and no code at all',
+    async () => {
+      //@Given a test that has only step comments and a plain comment
+      write(
+        'docs/features/post.feature',
+        'Feature: post\n\nScenario: send\n  Given a card\n  Then it is sent\n'
+      );
+      write(
+        'tests/post.test.ts',
+        `${IMPORTS}
+describe('post', () => {
+  test('send', () => {
+    //@Given a card
+    // Ask the post office.
+    //@Then it is sent
+  });
+});
+`
+      );
+
+      //@When calling jbgen report and jbgen test
+      const { status, output } = run('report');
+      const generated = regenerate();
+
+      //@Then the scenario is reported as pending, without an error code
+      expect(output).toContain('1 scenario (1 pending)');
+      expect(status).toBe(0);
+
+      //@And the generated tests keep the comments, and have a TODO for each step
+      expect(generated).toMatch(/\/\/@Given a card\s+\/\/ Ask the post office\.\s+\/\/ TODO/);
+      expect(generated).toMatch(/\/\/@Then it is sent\s+\/\/ TODO/);
+      expect(generated.match(/return ["']pending["']/g)).toHaveLength(2);
+
+      //@And the scenario is still reported as pending with the generated tests
+      expect(run('report').output).toContain('1 scenario (1 pending)');
+    },
+    TIMEOUT
+  );
+
+  test(
+    'step that only another scenario has, without code',
+    async () => {
+      //@Given a new scenario with a step that has no code in the test of another scenario
+      write(
+        'docs/features/post.feature',
+        'Feature: post\n\nScenario: send\n  Given a card\n  Then it is sent\n\nScenario: again\n  Then it is sent\n'
+      );
+      write(
+        'tests/post.test.ts',
+        `${IMPORTS}
+describe('post', () => {
+  test('send', () => {
+    //@Given a card
+    expect(1).toBe(1);
+    //@Then it is sent
+  });
+});
+`
+      );
+
+      //@When calling jbgen test
+      const generated = regenerate();
+
+      //@Then the new test has a TODO for the step
+      expect(generated).not.toContain('FOUND');
+      expect(generated.match(/TODO/g)).toHaveLength(1);
     },
     TIMEOUT
   );
