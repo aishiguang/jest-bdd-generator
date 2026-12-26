@@ -9,6 +9,7 @@ import {
   getDefaultFeaturesFolder,
   getDefaultTestsFolder,
   getTestsPath,
+  hasScenarios,
   ITree,
   matchTests
 } from '../path-rules';
@@ -43,7 +44,9 @@ function findTests(features: ITree, tests: ITree): string[] {
   const { testsOfFeatures, others } = matchedTests;
   setMatchedTests(matchedTests);
 
-  const withoutTests = features.files.filter((file) => testsOfFeatures.get(file.path)?.length === 0);
+  const withoutTests = features.files.filter(
+    (file) => testsOfFeatures.get(file.path)?.length === 0 && hasScenarios(file.path)
+  );
   // A folder can also have tests with other names, and the scenarios are found by their titles.
   const isWholeTree = features.isFolder && features.root === features.givenFolder;
   const usedOthers = isWholeTree || (features.isFolder && withoutTests.length > 0) ? others : [];

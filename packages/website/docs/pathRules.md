@@ -15,7 +15,7 @@ Features and tests find each other by their name, which is the path inside `./do
 
 - **Only a dot or a folder separates the parts of a name.** `math.round` and `math/round` are the same name, and `log` never uses `login.test.ts`, `log-error.test.ts` or `log_in.test.ts`.
 - It also works the other way around: `docs/features/math/round.feature` and `docs/features/math/floor.feature` can share `tests/math.test.ts`.
-- Each tests file belongs to the feature with the closest name only. If `math/round.feature` exists, then `math.feature` does not use `math/round.test.ts`.
+- Each tests file belongs to the feature with the closest name only. If `math/round.feature` exists, then `math.feature` does not use `math/round.test.ts`. A feature without scenarios, such as a `math.feature` that only has a summary of the features in `math/`, takes no tests files away from them.
 - Hidden folders and `node_modules` are not read.
 
 Use a folder at any level to run a part of the tree. The reports and generated files keep the same folders:

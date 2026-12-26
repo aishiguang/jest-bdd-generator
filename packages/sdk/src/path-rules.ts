@@ -1,5 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
+import { AstBuilder, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherkin';
+import { IdGenerator } from '@cucumber/messages';
 
 /**
  * How features and tests find each other. The name of a file is its path inside of `./docs/features` or `./tests`.
@@ -126,6 +128,26 @@ function isStartOf(start: string[], name: string[]): boolean {
   return start.length <= name.length && start.every((part, i) => part === name[i]);
 }
 
+/** Whether a feature file has scenarios. One that can't be read may have them. */
+export function hasScenarios(pathFeature: string): boolean {
+  const parser = new Parser(new AstBuilder(IdGenerator.incrementing()), new GherkinClassicTokenMatcher());
+  try {
+    const { feature } = parser.parse(fs.readFileSync(pathFeature).toString());
+    const children = feature?.children.flatMap((child) => child.rule?.children ?? [child]) ?? [];
+    return children.some((child) => child.scenario);
+  } catch {
+    return true;
+  }
+}
+
+/** Whether a feature only has a summary of the features below it, such as `math` above `math/round`. */
+function isSummary(feature: IFile, features: IFile[]): boolean {
+  const hasBranches = features.some(
+    ({ name }) => name.length > feature.name.length && isStartOf(feature.name, name)
+  );
+  return hasBranches && !hasScenarios(feature.path);
+}
+
 /** Gives each tests file to the features with the closest name. */
 function assignTests(
   features: IFile[],
@@ -168,7 +190,16 @@ export function matchTests(features: ITree, tests: ITree): IMatchedTests {
         createFile(features.root, features.givenFolder, file)
       )
     : [];
-  assignTests(allFeatures, tests.files, 'name', 'name', add);
+  const summaries = new Set(
+    allFeatures.filter((file) => isSummary(file, allFeatures)).map((file) => file.path)
+  );
+  assignTests(
+    allFeatures.filter((file) => !summaries.has(file.path)),
+    tests.files,
+    'name',
+    'name',
+    add
+  );
 
   // The given folder can also be where the tree starts, i.e. `./tests/unit` with the tests of `./docs/features`.
   (
@@ -183,7 +214,9 @@ export function matchTests(features: ITree, tests: ITree): IMatchedTests {
       (testsName === 'name' || tests.root === tests.givenFolder);
     if (!isSameName) {
       assignTests(
-        features.files.filter((file) => testsOfFeatures.get(file.path)?.length === 0),
+        features.files.filter(
+          (file) => testsOfFeatures.get(file.path)?.length === 0 && !summaries.has(file.path)
+        ),
         tests.files.filter((file) => !taken.has(file.path)),
         featureName,
         testsName,
