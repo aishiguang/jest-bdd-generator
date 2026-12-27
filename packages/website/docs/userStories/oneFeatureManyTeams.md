@@ -17,13 +17,13 @@ They all needed the same list of cases. When the operation team had new ones, ev
 
 ## What they did
 
-1. **The operation team filled in a table.** They opened a [Test Oracle](../testOracle.md) page that the JavaScript developer hosted for them, entered their inputs, and got the results of the SDK for all of them in one batch.
-2. **They checked each other's tables.** The results came from the SDK, so they could be wrong. Whoever made a table sent the link of the page to a colleague, who opened the same table and checked it.
+1. **The operation team filled in a table.** They opened a [Test Oracle](../testOracle.md) page that the JavaScript developer hosted for them, entered their inputs, and got the results of the i18n SDK for all of them in one batch.
+2. **They checked each other's tables.** The results came from the i18n SDK, so they could be wrong. Whoever made a table sent the link of the page to a colleague, who opened the same table and checked it.
 3. **They sent the feature file.** The checked table went into a feature file, and the file went to the developers as the new checkpoints.
 4. **The JavaScript developer updated the Jest tests.** The feature file had been reviewed before it arrived, so the developer updated the tests from it with the API of `jest-bdd-generator`.
 5. **The other teams updated theirs.** They took the same feature file, and each team had its own way to bring it into its tests.
 
-The JavaScript developer also used the page alone, to try many inputs at once and see whether the SDK worked properly.
+The JavaScript developer also used the page alone, to try many inputs at once and see whether the i18n SDK worked properly.
 
 ## What they got
 
@@ -33,7 +33,7 @@ The JavaScript developer also used the page alone, to try many inputs at once an
 
 ## Try it in your team
 
-You can work in the same way with version 1.0. The example below is a small one to copy, and not the code of TikTok's SDK. Your function returns the plural form of a number:
+You can work in the same way with version 1.0 of `jest-bdd-generator`. The example below is a small one to copy, and not the code of TikTok's i18n SDK. Your function returns the plural form of a number:
 
 ```ts title="./src/plural.ts"
 export function getPluralForm(locale: string, num: number): string {
