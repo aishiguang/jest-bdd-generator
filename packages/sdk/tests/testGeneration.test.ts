@@ -9,6 +9,9 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import * as ts from 'typescript';
+import * as estree from 'prettier/plugins/estree';
+import * as typescript from 'prettier/plugins/typescript';
+import * as prettier from 'prettier/standalone';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -151,7 +154,9 @@ describe('TestGeneration page', () => {
 
       //@When pasting both into the page, and generating the test code
       const page = compilePage();
-      act(() => root.render(React.createElement(page)));
+      const format = (code: string, options: object) =>
+        prettier.format(code, { ...options, plugins: [estree, typescript] });
+      act(() => root.render(React.createElement(page, { format })));
       paste(0, TESTS);
       paste(1, feature);
       const result = await click('Generate test code from Gherkin Document and DEFINED STEPS');

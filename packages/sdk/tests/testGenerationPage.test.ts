@@ -8,6 +8,9 @@ import * as path from 'node:path';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
+import * as estree from 'prettier/plugins/estree';
+import * as typescript from 'prettier/plugins/typescript';
+import * as prettier from 'prettier/standalone';
 
 // Monaco needs a browser. This has the same properties as the ones that the page uses.
 jest.mock('@monaco-editor/react', () => {
@@ -121,6 +124,10 @@ function getSamples(): Record<string, Source> {
   );
 }
 
+/** The function that our website gives to the page. The commands always format the tests. */
+const format = (code: string, options: object) =>
+  prettier.format(code, { ...options, plugins: [estree, typescript] });
+
 /** Calls the functions of the commands in Node.js, because this file has the global variables of a browser. */
 const SCRIPT = `
 const fs = require('fs');
@@ -213,7 +220,9 @@ describe('TestGeneration page and the commands', () => {
 
   function render({ feature, tests }: Partial<Source>) {
     act(() =>
-      root!.render(React.createElement(TestGeneration, { featureSource: feature, testsSource: tests }))
+      root!.render(
+        React.createElement(TestGeneration, { featureSource: feature, testsSource: tests, format })
+      )
     );
   }
 
