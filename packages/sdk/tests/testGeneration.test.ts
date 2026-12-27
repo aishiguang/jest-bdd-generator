@@ -14,19 +14,10 @@ import * as ts from 'typescript';
 
 /** The editor downloads its code from the network. This one only keeps the text. */
 jest.mock('@monaco-editor/react', () => {
-  const { createElement, useEffect, useRef } = require('react');
+  const { createElement } = require('react');
   return {
-    Editor: ({ value, onMount, onChange }) => {
-      const ref = useRef(null);
-      useEffect(() => {
-        onMount({ setValue: (text: string) => (ref.current.value = text) });
-      }, []);
-      return createElement('textarea', {
-        ref,
-        defaultValue: value,
-        onChange: (event) => onChange?.(event.target.value)
-      });
-    }
+    Editor: ({ value, onChange }) =>
+      createElement('textarea', { value, onChange: (event) => onChange?.(event.target.value) })
   };
 });
 
@@ -96,7 +87,7 @@ describe('TestGeneration page', () => {
       esModuleInterop: true
     };
     const src = path.join(SDK_ROOT, 'src');
-    ['.', 'UI', 'gherkin-to-test', 'jest-to-gherkin', 'transpiler'].forEach((folder) =>
+    ['.', 'UI', 'api', 'gherkin-to-test', 'jest-to-gherkin', 'transpiler'].forEach((folder) =>
       fs
         .readdirSync(path.join(src, folder))
         .filter((file) => /\.tsx?$/.test(file))
@@ -118,9 +109,13 @@ describe('TestGeneration page', () => {
     });
   }
 
-  function click(name: string): string {
+  async function click(name: string): Promise<string> {
     const button = Array.from(element.querySelectorAll('button')).find((b) => b.textContent === name);
     act(() => button!.click());
+    // Formatting the code takes some time.
+    while (element.querySelector('[aria-busy="true"]')) {
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+    }
     return element.querySelectorAll('textarea')[2].value;
   }
 
@@ -138,7 +133,7 @@ describe('TestGeneration page', () => {
       act(() => root.render(React.createElement(page, props)));
 
       //@When clicking <button>
-      const result = click(button);
+      const result = await click(button);
 
       //@Then the result has <text>
       expect(result).toContain(text);
@@ -159,7 +154,7 @@ describe('TestGeneration page', () => {
       act(() => root.render(React.createElement(page)));
       paste(0, TESTS);
       paste(1, feature);
-      const result = click('Generate test code from Gherkin Document and DEFINED STEPS');
+      const result = await click('Generate test code from Gherkin Document and DEFINED STEPS');
 
       //@Then the result is the same as the one of genTest
       const args = ['pathGherkinInput=./docs/features/numbers.feature', 'pathOutput=./out.test.ts'];
@@ -168,9 +163,7 @@ describe('TestGeneration page', () => {
       });
       const expected = fs.readFileSync(path.join(cwd, 'out.test.ts')).toString();
       expect(expected).toContain('add one to a negative number');
-      // Only genTest formats the code.
-      const format = (code: string) => code.replace(/\s+/g, '').replace(/,(?=[\])}])/g, '');
-      expect(format(result)).toBe(format(expected));
+      expect(result).toBe(expected);
     },
     TIMEOUT
   );
