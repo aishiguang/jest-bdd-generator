@@ -1,17 +1,13 @@
 import ts from 'typescript';
-import { ExampleStep, ExampleValue, Step } from '../types';
+import { ExampleStep, Step } from '../types';
 import { toSingleLine } from '../single-line';
 import { getTitle, ISearchExpressionSchema, Transpile } from '../transpiler';
 export type { ICallbackOnFunctionExpression, Transpile } from '../transpiler';
 export * from '../types';
-/** The value of a literal, or nothing for other expressions, such as an identifier or an array. */
-function getLiteral(node: ts.Expression): ExampleValue | undefined {
+/** The value of a text or a number, or nothing for other expressions, such as `true`, an identifier or an array. */
+function getLiteral(node: ts.Expression): string | number | undefined {
   if (ts.isStringLiteralLike(node)) {
     return node.text;
-  } else if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) {
-    return node.kind === ts.SyntaxKind.TrueKeyword;
-  } else if (node.kind === ts.SyntaxKind.NullKeyword) {
-    return null;
   }
   const isNegative = ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken;
   const text = node.getText();
@@ -107,7 +103,7 @@ function getRowsOfTemplate({ template }: ts.TaggedTemplateExpression): Row[] {
 }
 
 /** Formats a value the way that the cells of `Examples` are read: as JSON or source code, with the escapes of Gherkin tables. */
-function toTableCell(value: ExampleValue | undefined, isCode: boolean = false): string {
+function toTableCell(value: string | number | undefined, isCode: boolean = false): string {
   // The rows of `test.each()` can have different properties.
   return (value === undefined ? '' : isCode ? String(value) : JSON.stringify(value)).replace(
     /[\\|]/g,
@@ -197,7 +193,7 @@ export class JestToGherkin extends Transpile {
     }
     const codeColumns: string[][] = [];
     const examples = rows.map((row) => {
-      const ret: Record<string, ExampleValue> = {};
+      const ret: Record<string, string | number> = {};
       const codeOfRow: string[] = [];
       codeColumns.push(codeOfRow);
       row.forEach(({ name, value }) => {

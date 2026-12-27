@@ -5,6 +5,7 @@ title: Missing step comments
 
 import React from 'react';
 import { TestGeneration } from 'jest-bdd-generator/UI/TestGeneration';
+import { formatTests } from 'demo-project/src/formatTests';
 
 export const tests = `import { describe, test, it, expect } from '@jest/globals';
 
@@ -62,4 +63,4 @@ The left side is a testing has **only one** `test()` marked with gherkin comment
 
 Whereas the **two** `test` have similar or repeating code statements.
 
-<TestGeneration testsSource={tests} />
+<TestGeneration testsSource={tests} format={formatTests} />

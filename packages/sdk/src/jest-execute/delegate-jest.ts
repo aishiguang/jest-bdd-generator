@@ -9,7 +9,7 @@ import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
 import { getOutline } from './feature-outline';
 import { getFeatureScenarios, getNameScore, getRealPath, IFeatureScenario } from './matched-tests';
 import { normalizeStepText } from '../step-text';
-import { Step, Result, ExampleStep, ExampleValue } from '../types';
+import { Step, Result, ExampleStep } from '../types';
 // import { PickleStep } from '@cucumber/messages';
 
 type StepContext = {
@@ -31,7 +31,12 @@ type StepContext = {
   };
 };
 
-type StepWithSanTitle = Step & {
+/** Value of an example. Other expressions of the source code are kept as text. */
+type ExampleValue = string | number | boolean | null;
+type ExampleRow = Record<string, ExampleValue>;
+
+type StepWithSanTitle = Omit<Step, 'examples'> & {
+  examples?: ExampleRow[];
   /**
    * see: https://github.com/cucumber/cucumber-js/blob/main/docs/custom_snippet_syntaxes.md
    */
@@ -187,7 +192,7 @@ export class DelegateJest {
     });
   }
 
-  traceErrorFromMessage(msg: string, step: Step): Result['status'] {
+  traceErrorFromMessage(msg: string, step: Pick<Step, 'pos'>): Result['status'] {
     const lines = msg.split('\n');
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -216,7 +221,7 @@ export class DelegateJest {
 
   sanitizeTitle(
     title: string,
-    params?: ExampleStep['examples']
+    params?: ExampleRow[]
   ): {
     cucumberStepKey: string;
     stepParams?: string[];
@@ -335,7 +340,7 @@ export class DelegateJest {
 
   /** Collects the steps of one test file. `registerDelegates` runs it and hands the steps to Cucumber. */
   delegateTo(transpiledSteps: Step[]): void {
-    const steps = transpiledSteps.map((step) => ({ ...step, sanitizedTitle: '' }));
+    const steps = transpiledSteps.map((step) => ({ ...step, ...readKeywords(step), sanitizedTitle: '' }));
     this.steps = steps;
     const scenarios = steps.filter((step) => step.key === 'Scenario');
     scenarios.forEach(({ examples, codeColumns }) =>
@@ -501,6 +506,28 @@ function countGroups(pattern: RegExp): number {
   return (new RegExp(`${pattern.source}|`).exec('')?.length ?? 1) - 1;
 }
 
+/**
+ * The steps have `true`, `false` and `null` as source code. Here they are values, because source code can match in the
+ * steps of all the tests files.
+ */
+function readKeywords({ examples, codeColumns }: Step): Pick<StepWithSanTitle, 'examples' | 'codeColumns'> {
+  const isKeyword = (row: Record<string, string | number>, i: number, column: string): boolean =>
+    !!codeColumns?.[i]?.includes(column) && ['true', 'false', 'null'].includes(String(row[column]));
+  return {
+    examples: examples?.map((row, i) =>
+      Object.fromEntries(
+        Object.keys(row).map((column): [string, ExampleValue] => [
+          column,
+          isKeyword(row, i, column) ? JSON.parse(String(row[column])) : row[column]
+        ])
+      )
+    ),
+    codeColumns: codeColumns?.map((columns, i) =>
+      columns.filter((column) => !examples?.[i] || !isKeyword(examples[i], i, column))
+    )
+  };
+}
+
 /** Adds the pattern of source code in the examples. */
 function addCodePattern(patterns: Set<string>, code: ExampleValue | undefined): void {
   patterns.add(getCodePattern(String(code)));
@@ -510,7 +537,7 @@ function addCodePattern(patterns: Set<string>, code: ExampleValue | undefined): 
   }
 }
 
-function isDefinableStep(step: Step): boolean {
+function isDefinableStep(step: Pick<Step, 'key'>): boolean {
   return step.key === 'Given' || step.key === 'When' || step.key === 'Then';
 }
 

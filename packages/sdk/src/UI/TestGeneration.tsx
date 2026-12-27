@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { Editor } from '@monaco-editor/react';
-import * as estree from 'prettier/plugins/estree';
-import * as typescript from 'prettier/plugins/typescript';
-import * as prettier from 'prettier/standalone';
 import {
   FEATURE_NAME,
+  Format,
   genCommentsFromSource,
   genDocFromSource,
   genTestFromSource,
@@ -70,14 +68,17 @@ function getMessages({ warnings, reason }: IGeneratedSource): string[] {
   ];
 }
 
-const formatInBrowser: typeof prettier.format = (code, options) =>
-  prettier.format(code, { ...options, plugins: [estree, typescript] });
-
-/** A web interface of the SDK. It gives the same code and messages as the `jbgen` commands. */
+/**
+ * A web interface of the SDK. It gives the same code and messages as the `jbgen` commands.
+ *
+ * `format` formats the generated tests, such as with Prettier. This file must not import Prettier itself: it was not
+ * needed in 0.3, and some websites can't compile it.
+ */
 export const TestGeneration: React.FC<{
   testsSource?: string;
   featureSource?: string;
-}> = ({ testsSource = '', featureSource = '' }) => {
+  format?: Format;
+}> = ({ testsSource = '', featureSource = '', format }) => {
   const [jestSource, setJestSource] = useState(testsSource);
   const [gherkinSource, setGherkinSource] = useState(featureSource);
   const [output, setOutput] = useState('');
@@ -146,7 +147,7 @@ export const TestGeneration: React.FC<{
         <button
           onClick={() =>
             void show('typescript', FEATURE_NAME, () =>
-              genTestFromSource({ gherkinSource, testsSource: jestSource }, formatInBrowser)
+              genTestFromSource({ gherkinSource, testsSource: jestSource }, format)
             )
           }
           type="button"

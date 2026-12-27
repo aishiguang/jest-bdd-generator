@@ -87,8 +87,25 @@ npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing
 - Node.js 20, 22, or 24 and later.
 - Jest 24.9 to 30, installed in your project together with the transformer it needs, such as `ts-jest`. Versions before 1.0 included Jest 27 and `ts-jest`. If your project relied on them, run `npm install --save-dev jest ts-jest`, and add `jest-environment-jsdom` if your tests use js-dom.
 - For the web UI only: `react`, `react-dom`, `styled-components`, `pako` and `@monaco-editor/react`.
+  `TestGeneration` shows the generated tests without formatting them. To format them like the commands do, give it a function, such as one with Prettier 3:
+  ```tsx
+  import * as estree from 'prettier/plugins/estree';
+  import * as typescript from 'prettier/plugins/typescript';
+  import * as prettier from 'prettier/standalone';
+
+  <TestGeneration
+    format={(code, options) => prettier.format(code, { ...options, plugins: [estree, typescript] })}
+  />;
+  ```
 
 # Updating from 0.3
+Your features, tests, commands and imports keep working. Check these points, because they need a change in some projects:
+- **Node.js 18** is no longer supported.
+- **Jest is no longer included.** Install your own, as described above. `npm install --save-dev jest@27 ts-jest@27` gives you the versions that 0.3 included.
+- **The packages of the web UI are no longer installed for you.** They are in the list above.
+- **`gen-report` exits with code 1** when a scenario fails, is undefined or has no Jest result. A CI job that was green with a failing scenario becomes red.
+- **`gen-report` with a single feature file** only uses tests files with the same name: `math.feature` uses `math.test.ts` and `math.round.test.ts`, and no longer `mathRound.test.ts`. Rename the tests file, or pass it with `pathTestsInput`.
+- **The names of files generated from a folder** have changed: `gen-doc` writes `math.feature` instead of `math.test.feature`, and `gen-test` writes `math.test.ts` instead of `math.ts`. Delete the old ones.
 - A backslash before a slash, as in `//@Then the result is N \/ 3`, is optional in a step comment. Versions before 1.0 needed it, and those comments keep working: `N \/ 3` and `N / 3` are the same step.
 
 # Commands

@@ -5,6 +5,7 @@ title: Missing testing implements
 
 import React from 'react';
 import { TestGeneration } from 'jest-bdd-generator/UI/TestGeneration';
+import { formatTests } from 'demo-project/src/formatTests';
 export const tests = `import { describe, test, it, expect } from '@jest/globals';
 
 describe('Fail With Math.f16Round', () => {
@@ -85,4 +86,4 @@ Examples:
 
 The left side is a testing written in Jest which has **only one** `test()`, whereas the Gherkin file shows **two** `Scenarios`
 
-<TestGeneration featureSource={gherkin} testsSource={tests} />
+<TestGeneration featureSource={gherkin} testsSource={tests} format={formatTests} />

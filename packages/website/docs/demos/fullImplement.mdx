@@ -5,6 +5,7 @@ title: Complete Testing
 
 import React from 'react';
 import { TestGeneration } from 'jest-bdd-generator/UI/TestGeneration';
+import { formatTests } from 'demo-project/src/formatTests';
 export const tests = `import { describe, test, it, expect } from '@jest/globals';
 
 describe('Fail With Math.f16Round', () => {
@@ -95,4 +96,4 @@ Examples:
 | -5.05 | "fround" | -5.050000190734863 |
 | -5.05 | "f16round" | -5.05078125 |`;
 
-<TestGeneration featureSource={gherkin} testsSource={tests} />
+<TestGeneration featureSource={gherkin} testsSource={tests} format={formatTests} />

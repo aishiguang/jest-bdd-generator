@@ -1,4 +1,3 @@
-import type { Options } from 'prettier';
 import { TestGeneratorFromSource } from '../gherkin-to-test/TestGeneratorFromSource';
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
 import { getSyntaxErrors } from '../transpiler';
@@ -10,8 +9,11 @@ import { InputError } from './input-error';
  */
 
 type Warn = (message: string) => void;
-/** `prettier.format`, which is another module in a browser. */
-type Format = (code: string, options: Options) => Promise<string> | string;
+/** Formats code, such as `prettier.format`. */
+export type Format = (
+  code: string,
+  options: { parser: 'typescript'; filepath: string }
+) => Promise<string> | string;
 
 /** Warns about code that can't be read completely. The steps after a syntax error may be missing. */
 export function warnAboutSyntaxErrorsInSource(
@@ -124,10 +126,10 @@ export interface IGeneratedSource {
 export const TESTS_NAME = 'The tests';
 export const FEATURE_NAME = 'The feature';
 
-/** Does the same as `genTest`, for the source code of a feature and its tests. */
+/** Does the same as `genTest`, for the source code of a feature and its tests. It only formats them with `format`. */
 export async function genTestFromSource(
   { gherkinSource, testsSource }: { gherkinSource: string; testsSource: string },
-  format: Format
+  format?: Format
 ): Promise<IGeneratedSource> {
   const warnings: string[] = [];
   const warn: Warn = (message) => warnings.push(message);
@@ -138,9 +140,13 @@ export async function genTestFromSource(
   const steps = generator.compileKnownStepsFromSource(testsSource, fileName);
   const code = generator.generateJestFromGherkin(steps, gherkinSource);
   const reason = checkTests(code, { generator, gherkinSource, name: FEATURE_NAME }, warn);
-  return reason || !code
-    ? { reason, warnings }
-    : { content: await formatTests(code, { fileName, hasSyntaxErrors, format }), warnings };
+  if (reason || !code) {
+    return { reason, warnings };
+  }
+  return {
+    content: format ? await formatTests(code, { fileName, hasSyntaxErrors, format }) : code,
+    warnings
+  };
 }
 
 function transpile(testsSource: string): { transpiler: JestToGherkin; warnings: string[] } {

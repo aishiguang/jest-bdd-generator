@@ -21,6 +21,9 @@ importers:
       jest-bdd-generator:
         specifier: workspace:*
         version: link:../sdk
+      prettier:
+        specifier: ^3.0.0
+        version: 3.10.3
       react:
         specifier: ^18.0.0
         version: 18.3.1
@@ -12995,7 +12998,6 @@ packages:
     resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
-    dev: true
 
   /pretty-error@4.0.0:
     resolution: {integrity: sha512-AoJ5YMAcXKYxKhuJGdcvse+Voc6v1RgnsR3nWcYU7q4t6z0Q6T86sv5Zq8VIRbOWWFpvdGE83LtdSMNd+6Y0xw==}

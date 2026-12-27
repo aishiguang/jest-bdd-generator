@@ -6,11 +6,6 @@ import * as ts from 'typescript';
 export type IStepKey = 'Given' | 'When' | 'Then' | 'Examples' | 'Scenario' | 'Feature';
 
 /**
- * Value of an Examples cell. Other expressions of the source code are kept as text.
- */
-export type ExampleValue = string | number | boolean | null;
-
-/**
  * Interface of Step.
  */
 export type IStep = {
@@ -27,9 +22,9 @@ export type IStep = {
    * Examples data for Scenario Outline.
    * Undefined if not an Outline Scenario.
    */
-  examples?: Array<Record<string, ExampleValue>>;
+  examples?: Array<Record<string, string | number>>;
   /**
-   * For each row of `examples`, the columns whose value is source code, such as an identifier, and not a string.
+   * For each row of `examples`, the columns whose value is source code, such as `true` or an identifier, and not a string.
    */
   codeColumns?: string[][];
   /**
@@ -97,7 +92,7 @@ export type IStep = {
  */
 export type ExampleStep = {
   key: 'Examples' | 'Scenario';
-  examples: Array<Record<string, ExampleValue>>;
+  examples: Array<Record<string, string | number>>;
 } & IStep;
 
 export type Step = ExampleStep | IStep;
