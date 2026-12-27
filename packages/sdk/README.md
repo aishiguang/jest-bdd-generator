@@ -106,6 +106,10 @@ Your features, tests, commands and imports keep working. Check these points, bec
 - **`gen-report` exits with code 1** when a scenario fails, is undefined or has no Jest result. A CI job that was green with a failing scenario becomes red.
 - **`gen-report` with a single feature file** only uses tests files with the same name: `math.feature` uses `math.test.ts` and `math.round.test.ts`, and no longer `mathRound.test.ts`. Rename the tests file, or pass it with `pathTestsInput`.
 - **The names of files generated from a folder** have changed: `gen-doc` writes `math.feature` instead of `math.test.feature`, and `gen-test` writes `math.test.ts` instead of `math.ts`. Delete the old ones.
+- **Subfolders are included, and kept in the output.** The report of `./docs/features/math/round.feature` is now `./docs/reports/math/round-report.html` instead of `./docs/reports/round-report.html`, so check scripts that open or upload it. `gen-report` without options also runs the tests in subfolders of `./tests`.
+- **The commands `gen-report`, `gen-doc`, `gen-test` and `gen-comments`** still work, but show a warning. The warning goes to the standard error, so scripts that read the output are not affected. Use `jbgen` instead, as described under "Commands".
+- **Generated tests look different.** A scenario without examples becomes a plain `test()` instead of a `test.each()` with an empty table, and the code is indented.
+- **Generated features look different.** The `Examples` come after the steps, and text values have quotes, such as `"one"`.
 - A backslash before a slash, as in `//@Then the result is N \/ 3`, is optional in a step comment. Versions before 1.0 needed it, and those comments keep working: `N \/ 3` and `N / 3` are the same step.
 
 # Commands
