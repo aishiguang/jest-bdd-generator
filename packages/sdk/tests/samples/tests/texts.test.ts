@@ -13,4 +13,17 @@ describe('texts', () => {
     //@But "quotes" and 'quotes' stay
     expect(one).toBe(two);
   });
+
+  test.each([
+    { text: "it's", count: 4 },
+    { text: 'a \\ b', count: 5 },
+    { text: 'a\nb', count: 3 },
+    { text: '"a \\| b"', count: 0 }
+  ])('single quotes and backslashes', ({ text, count }) => {
+    //@Given a text <text>
+    expect(typeof text).toBe('string');
+    //@Then it has <count> characters
+    // The last example fails.
+    expect(text).toHaveLength(count);
+  });
 });

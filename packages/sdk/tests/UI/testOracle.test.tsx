@@ -296,4 +296,82 @@ describe('UI/testOracle', () => {
     //@Then the clipboard only has the column of floor
     expect(writeText.mock.calls).toEqual([['num | floor\n1.5 | 1\n-1.5 | -2']]);
   });
+
+  const Hello = ({ name }: { name: string }) => <p>Hello {name}</p>;
+
+  const COPIED: Record<string, React.ReactNode> = {
+    'an element': <b title="n = 1">one</b>,
+    'a component': <Hello name="Ann" />,
+    'elements in a list': [<b key="1">one</b>, ' ', <i key="2">two</i>],
+    'an element with spaces': <div> few </div>,
+    'an element with a quote': <b>say "hi"</b>,
+    'an element with a | sign': <b>a | b</b>,
+    'an element without text': <hr />,
+    text: ' a | b ',
+    'text in quotes': '"one"',
+    'a number': 1.5,
+    false: false,
+    nothing: undefined,
+    'a list of text': ['one', 'two']
+  };
+
+  async function copyResult(kind: string, format: 'Gherkin' | 'XLS') {
+    page = openNumbers([1], { execute: async () => COPIED[kind] });
+    const writeText = mockClipboard();
+    const html = page.innerHTML;
+    await click(page.querySelector(`input[value="${format === 'XLS' ? 'xls' : format}"]`));
+    await click(getButton('copy'));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    // Copying doesn't leave anything on the page.
+    expect(page.innerHTML.length).toBe(html.length);
+    return writeText.mock.calls[0][0].split('\n')[1];
+  }
+
+  test.each([
+    { kind: 'an element', copied: '"one"' },
+    { kind: 'a component', copied: '"Hello Ann"' },
+    { kind: 'elements in a list', copied: '"one two"' },
+    { kind: 'an element with spaces', copied: '"few"' },
+    { kind: 'an element with a quote', copied: '"say \\\\"hi\\\\""' },
+    { kind: 'an element with a | sign', copied: '"a \\| b"' },
+    { kind: 'an element without text', copied: '""' }
+  ])('copying results that are React elements', async ({ kind, copied }) => {
+    //@Given a function that returns <kind>
+    expect(Object.keys(COPIED)).toContain(kind);
+
+    //@When choosing "Gherkin" and clicking copy
+    const row = await copyResult(kind, 'Gherkin');
+
+    //@Then the clipboard has the text that the cell shows, in quotes: <copied>
+    expect(row).toBe(`1 | ${copied}`);
+  });
+
+  test.each([
+    { kind: 'text', copied: ' a | b ' },
+    { kind: 'text in quotes', copied: '"one"' },
+    { kind: 'a number', copied: '1.5' },
+    { kind: 'false', copied: 'false' },
+    { kind: 'nothing', copied: '' },
+    { kind: 'a list of text', copied: 'one,two' }
+  ])('copying other results', async ({ kind, copied }) => {
+    //@Given a function that returns <kind>
+    expect(Object.keys(COPIED)).toContain(kind);
+
+    //@When choosing "Gherkin" and clicking copy
+    const row = await copyResult(kind, 'Gherkin');
+
+    //@Then the clipboard has the result as it is: <copied>
+    expect(row).toBe(`1 | ${copied}`);
+  });
+
+  test('copying React elements to a spreadsheet', async () => {
+    //@Given a function that returns an element with a | sign
+    const kind = 'an element with a | sign';
+
+    //@When choosing "XLS" and clicking copy
+    const row = await copyResult(kind, 'XLS');
+
+    //@Then the clipboard has the text in quotes, and | has no backslash
+    expect(row).toBe('1\t"a | b"');
+  });
 });
