@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Clicking a value in the TestOracle page puts the cursor into its own field, and not into the last one",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

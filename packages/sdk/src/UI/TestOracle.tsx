@@ -288,8 +288,11 @@ function ExpressionInput<T extends IExpressionNote>({
     }
   }, [data, name, data[name]]);
   useEffect(() => {
-    reference.current?.focus();
-  }, [focused]);
+    // `data` is another object when another row or column is opened.
+    if (focused) {
+      reference.current?.focus();
+    }
+  }, [focused, data]);
   const loser: React.FormEventHandler = (e): void => {
     if (!data) {
       return;
