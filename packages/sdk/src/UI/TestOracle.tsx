@@ -236,6 +236,19 @@ const LinkMessage = styled('p').withConfig({ componentId: 'jbgen-oracle-LinkMess
   color: ${THEME[0]};
 `;
 
+function hasElement(result: React.ReactNode): boolean {
+  return Array.isArray(result) ? result.some(hasElement) : React.isValidElement(result);
+}
+
+/** The text of an element as a cell of `Examples`, which is JavaScript: text needs quotes. */
+function toCell(element: HTMLElement, format: 'gherkin' | 'xls'): string {
+  // Unlike `textContent`, `innerText` separates the lines. Not all environments have it.
+  const text = (element.innerText ?? element.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const cell = JSON.stringify(text);
+  // Gherkin reads `\\` as a backslash and `\|` as a part of the cell.
+  return format === 'gherkin' ? cell.replace(/[\\|]/g, '\\$&') : cell;
+}
+
 /** Changes the link of the page, without a new entry in the history for each change. */
 function writeHash(hash: string): void {
   const [page] = window.location.href.split('#');
@@ -592,6 +605,19 @@ export function TestOracle<
   const [selection, setSelection] = useState<[number, number][]>([]);
   const [selecting, setSelecting] = useState<boolean>(false);
 
+  // The results that are being copied. React has to render elements before their text is known.
+  const [copying, setCopying] = useState<{
+    results: React.ReactNode[];
+    onRender: (elements: HTMLElement[]) => void;
+  }>();
+  const copyingElement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (copying) {
+      copying.onRender(Array.from(copyingElement.current?.children ?? []) as HTMLElement[]);
+      setCopying(undefined);
+    }
+  }, [copying]);
+
   const [format, setFormat] = useState<'gherkin' | 'xls'>('gherkin');
 
   const triggersRows = new Array(rows.length); //.fill(new Array(cols.length))
@@ -936,6 +962,22 @@ export function TestOracle<
       return prev.concat(keys).filter((dup, id, arr) => arr.indexOf(dup) === id);
     }, []);
 
+  /** Replaces the elements in the results by the text that their cells show. */
+  const replaceElements = async (results: React.ReactNode[][]): Promise<React.ReactNode[][]> => {
+    const elements = results.flat().filter(hasElement);
+    if (elements.length === 0) {
+      return results;
+    }
+    const cells = await new Promise<string[]>((resolve) =>
+      setCopying({
+        results: elements,
+        onRender: (rendered) => resolve(rendered.map((element) => toCell(element, format)))
+      })
+    );
+    let index = 0;
+    return results.map((row) => row.map((result) => (hasElement(result) ? cells[index++] : result)));
+  };
+
   const clipboard = async (): Promise<void> => {
     const _rows: typeof rows = [];
     const _cols: typeof cols = [];
@@ -954,7 +996,7 @@ export function TestOracle<
       _rows.push(...rows);
       _cols.push(...cols);
     }
-    const _results = await executeAll(_rows, _cols);
+    const _results = await replaceElements(await executeAll(_rows, _cols));
 
     const expressions = arrRowExpression(_rows);
     const headArray = [...expressions, ..._cols.map((c, i) => Object.values(c.expression).join(';'))];
@@ -1104,6 +1146,13 @@ export function TestOracle<
           </div>
         </section>
       </Table>
+      {copying ? (
+        <div ref={copyingElement} aria-hidden="true" style={{ position: 'fixed', left: '-9999em' }}>
+          {copying.results.map((result, i) => (
+            <div key={i}>{result}</div>
+          ))}
+        </div>
+      ) : null}
       <EditorWrap>
         <ExpressionEditor
           onPaste={pasteHandler}

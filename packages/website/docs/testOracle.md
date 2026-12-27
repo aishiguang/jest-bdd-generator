@@ -26,6 +26,7 @@ Here’s an example of how to integrate the **TestOracle** component into your c
 The [**Rounding methods demo**](/demos/oracleNumber) features a table of various `Math.round` methods:
   - Click **run** in the top-left corner to generate and view the expected results.
   - Click **copy** to copy the table data and use it in your `.feature` files.
+  - A result that is a React element is copied as the text that its cell shows, in quotes: `<b>one</b>` becomes `"one"`. Other results are copied as they are, so return `JSON.stringify(text)` for text that needs quotes.
 
 ### Working with Selections:
 You can easily copy selected data from the table:
