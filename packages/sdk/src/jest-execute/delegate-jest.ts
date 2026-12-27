@@ -5,6 +5,7 @@ import type { AggregatedResult, AssertionResult } from '@jest/test-result';
 import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
 import * as path from 'path';
+import * as ts from 'typescript';
 import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
 import { getOutline } from './feature-outline';
 import { getFeatureScenarios, getNameScore, getRealPath, IFeatureScenario } from './matched-tests';
@@ -114,6 +115,13 @@ function parseParam(value: string): ExampleValue {
   }
 }
 
+/** The value of a JavaScript string, where `'it\'s'` is "it's". */
+function parseString(code: string): string | undefined {
+  const scanner = ts.createScanner(ts.ScriptTarget.ESNext, false, undefined, code);
+  const isString = scanner.scan() === ts.SyntaxKind.StringLiteral && !scanner.isUnterminated();
+  return isString && scanner.getTextPos() === code.length ? scanner.getTokenValue() : undefined;
+}
+
 /** Whether the text of a step has this example value. Only text with quotes is a string. */
 function isSameValue(text: string, value: ExampleValue | undefined, isCode: boolean = false): boolean {
   if (value === undefined || (isCode && value === 'undefined')) {
@@ -123,7 +131,8 @@ function isSameValue(text: string, value: ExampleValue | undefined, isCode: bool
   } else if (typeof value === 'string' && !new RegExp(`^(?:${QUOTED_TEXT})$`).test(text)) {
     return false;
   }
-  return text !== '' && parseParam(text) === value;
+  // `parseParam` leaves the backslashes in single quotes. Existing feature files may rely on it.
+  return text !== '' && (parseParam(text) === value || parseString(text) === value);
 }
 
 /** What Jest fills in the titles of `test.each()`: `$name`, `$name.key`, `$#`, `%s`, `%#` and others. */

@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "jbgen report reads the backslashes of text in single quotes in Examples, such as 'it\\'s'",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}
