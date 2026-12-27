@@ -44,11 +44,16 @@ Scenario: an updated feature file with HTML in its examples
     And running the result tests the component with the new example
 
 Scenario: a message about HTML without quotes
-    Given a feature file with the cell <b>one</b>, without quotes
+    Given a feature file with the cell <b>one, without quotes and without its end
     When clicking "Generate test code from Gherkin Document and DEFINED STEPS"
     Then an <li> in the element with the role "alert" names the cell
     And the page has the cell as text, and no <b>
     And the result is empty
+
+Scenario: a React element in the examples
+    Given the tests of a React component, and a feature file with the cell <b>one</b>, without quotes
+    When clicking "Generate test code from Gherkin Document and DEFINED STEPS"
+    Then the result has the element, and the page has no message
 
 Scenario: opening the files
     Given an empty page

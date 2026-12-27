@@ -11,6 +11,16 @@ Examples:
     | "<b>two</b>"   | "<h1><b>two</b></h1>"                  |
     | "3 > 2 && 1"   | '<h1 title="3 &gt; 2 &amp;&amp; 1">3 &gt; 2 &amp;&amp; 1</h1>' |
 
+Scenario Outline: elements
+    Given the element <element>
+    Then its HTML is <html>
+Examples:
+    | element                             | html                               |
+    | <b>one</b>                          | "<b>one</b>"                       |
+    | <Title text="two" />                | '<h1 title="two">two</h1>'         |
+    | <p>one <b>two</b> <i>three</i></p>  | "<p>one <b>two</b> <i>3</i></p>"   |
+    | "<b>one</b>"                        | "&lt;b&gt;one&lt;/b&gt;"           |
+
 Scenario: a list with <li>
     Given a <ul> with two <li>
     Then the second <li> has the class "last"
