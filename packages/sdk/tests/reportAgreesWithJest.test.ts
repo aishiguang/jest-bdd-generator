@@ -57,11 +57,14 @@ function getCalledFunction(expression: ts.Expression): string {
  * Keeps the titles, examples and step comments of tests, and replaces the code of each step with an assertion that
  * passes. Tests that take minutes, or need files of their package, are samples in this way.
  */
-function removeCode(source: string): string {
+function removeCode(source: string, fileName: string): string {
   const edits: { start: number; end: number; text: string }[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node)) {
-      if (ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text.startsWith('.')) {
+      if (
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        /^(\.|jest-bdd-generator\/UI)/.test(node.moduleSpecifier.text)
+      ) {
         edits.push({ start: node.getStart(), end: node.end, text: '' });
       }
       return;
@@ -89,7 +92,7 @@ function removeCode(source: string): string {
     }
     ts.forEachChild(node, visit);
   };
-  visit(ts.createSourceFile('sample.ts', source, ts.ScriptTarget.ESNext, true));
+  visit(ts.createSourceFile(fileName, source, ts.ScriptTarget.ESNext, true));
   return edits.reduceRight(
     (result, { start, end, text }) => result.slice(0, start) + text + result.slice(end),
     source
@@ -110,7 +113,9 @@ describe('Reports agree with Jest', () => {
     write('package.json', '{}');
     write(
       'jest.config.js',
-      `module.exports = { transform: { '^.+\\\\.tsx?$': ['ts-jest', { diagnostics: false, isolatedModules: true }] } };\n`
+      `module.exports = { transform: { '^.+\\\\.tsx?$': ['ts-jest', {
+        diagnostics: false, isolatedModules: true, tsconfig: { jsx: 'react', esModuleInterop: true }
+      }] } };\n`
     );
   });
 
@@ -142,7 +147,7 @@ describe('Reports agree with Jest', () => {
       .forEach((file) => {
         const source = fs.readFileSync(path.join(tests, file)).toString();
         const needsPackage = /__dirname|from '\.\.?\/|jest-bdd-generator\/UI/.test(source);
-        write(`tests/${name}/${file}`, needsPackage ? removeCode(source) : source);
+        write(`tests/${name}/${file}`, needsPackage ? removeCode(source, file) : source);
       });
   }
 
@@ -203,7 +208,7 @@ describe('Reports agree with Jest', () => {
     const packageJson = fs.readFileSync(path.join(SDK_ROOT, 'package.json')).toString();
     write('tests/package.json', packageJson);
     // The tests of the publish workflow need their other files even without the code.
-    addSamples('sdk', SDK_ROOT, (file) => !file.includes('/') && file !== 'publish.feature');
+    addSamples('sdk', SDK_ROOT, (file) => /^(UI\/)?[^/]+$/.test(file) && file !== 'publish.feature');
     addSamples('demo', path.join(SDK_ROOT, '../demo'), (file) => !file.startsWith('generated'));
     addSamples('samples', path.join(__dirname, 'samples'));
   }
