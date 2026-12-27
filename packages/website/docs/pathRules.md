@@ -32,3 +32,5 @@ import { runTests, genTest } from 'jest-bdd-generator';
 await runTests({ pathFeatureInput: './docs/features/math' });
 await genTest({ pathGherkinInput: './docs/features/math' });
 ```
+
+To see such a tree in use, read [A large project with AI agents](./userStories/agents.md).

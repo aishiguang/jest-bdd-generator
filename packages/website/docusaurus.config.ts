@@ -7,7 +7,7 @@ import { themes as prismThemes } from 'prism-react-renderer';
 
 const BASE_URL = '/jest-bdd-generator';
 export default {
-  title: 'Docusaurus',
+  title: 'Jest BDD Generator',
   baseUrl: BASE_URL,
   // Set the production url of your site here
   url: 'https://tiktok.github.io',
@@ -32,9 +32,21 @@ export default {
       title: 'Jest BDD Generator',
       items: [
         {
-          to: 'introduction/why/',
+          to: 'introduction/firstTest/',
           position: 'right',
-          label: 'Docs'
+          label: 'Get started'
+        },
+        {
+          to: 'userStories/oneFeatureManyTeams/',
+          activeBasePath: 'userStories/',
+          position: 'right',
+          label: 'User Stories'
+        },
+        {
+          to: 'demos/fullImplement/',
+          activeBasePath: 'demos/',
+          position: 'right',
+          label: 'Demos'
         },
         {
           href: 'https://github.com/tiktok/jest-bdd-generator',

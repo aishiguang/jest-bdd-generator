@@ -9,7 +9,7 @@ title: Gherkin *.feature generation
 Easily compare or debug your test cases by generating a corresponding `*.feature` file. The API scans through your test functions and comments, formatting them into Gherkin for a clear, structured view.
 
 ## Generate New `*.feature` Files
-If you're migrating from an existing project, the API can automatically generate Gherkin files based on your test comments, allowing for a seamless transition to BDD.
+If you're migrating from an existing project, the API can automatically generate Gherkin files based on your test comments, allowing for a seamless transition to BDD. To see this from the first command to the finished feature file, read [Add BDD to an existing Jest project](./userStories/existingTests.md).
 
 ## API Usage
 To generate a Gherkin document from test cases, use the following command:

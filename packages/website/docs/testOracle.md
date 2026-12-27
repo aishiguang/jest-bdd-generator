@@ -5,7 +5,7 @@ title: Managing Examples with Test Oracle
 
 # Managing Test Examples with Test Oracle
 
-For more information about test oracles, you can visit [Test Oracle on Wikipedia](https://en.wikipedia.org/wiki/Test_oracle).
+For more information about test oracles, you can visit [Test Oracle on Wikipedia](https://en.wikipedia.org/wiki/Test_oracle). To see how a team shares and checks its tables, read [One feature file, many teams](./userStories/oneFeatureManyTeams.md).
 
 ## `Examples` and Combinations of All Options
 The combinations of all possible options in test examples form what’s known as a **Cartesian product**. This mathematical concept can result in thousands of combinations. The goal of this Web UI is to handle these combinations efficiently for you.

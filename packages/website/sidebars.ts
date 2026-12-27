@@ -6,16 +6,14 @@ const sidebars: { docsSidebar: Array<SidebarItemCategoryConfig | SidebarItemConf
   docsSidebar: [
     {
       type: 'category',
-      label: 'Introduction',
+      label: 'Start here',
       collapsible: false,
       items: [
+        'introduction/overview',
+        'introduction/firstTest',
+        'exampleCells',
         'introduction/why',
         'introduction/comparison'
-        // {
-        //   type: 'doc',
-        //   label: 'introduction',
-        //   id: 'introduction'
-        // }
       ]
     },
     {
@@ -26,21 +24,21 @@ const sidebars: { docsSidebar: Array<SidebarItemCategoryConfig | SidebarItemConf
     },
     {
       type: 'category',
-      label: 'Key Features',
+      label: 'Guides',
       collapsible: false,
-      items: ['pathRules', 'exampleCells', 'generateTests', 'generateReports', 'testOracle']
+      items: [
+        { type: 'doc', id: 'generateTests', label: 'Generate tests' },
+        { type: 'doc', id: 'generateReports', label: 'Report the results' },
+        { type: 'doc', id: 'generateGherkins', label: 'Generate features' },
+        { type: 'doc', id: 'generateComments', label: 'Add step comments' },
+        'pathRules',
+        { type: 'doc', id: 'testOracle', label: 'Manage Examples with Test Oracle' }
+      ]
     },
 
     {
       type: 'category',
-      label: 'More Features',
-      collapsible: false,
-      items: ['commands', 'generateComments', 'generateGherkins', 'api']
-    },
-
-    {
-      type: 'category',
-      label: 'Demos',
+      label: 'Try it in the browser',
       collapsible: false,
       items: [
         {
@@ -59,9 +57,19 @@ const sidebars: { docsSidebar: Array<SidebarItemCategoryConfig | SidebarItemConf
     },
 
     {
-      type: 'link',
-      label: 'API References',
-      href: '/references/lib/transpiler.api'
+      type: 'category',
+      label: 'Reference',
+      collapsible: false,
+      items: [
+        'commands',
+        'api',
+        'updating',
+        {
+          type: 'link',
+          label: 'API References',
+          href: '/references/lib/transpiler.api'
+        }
+      ]
     }
   ]
 };
