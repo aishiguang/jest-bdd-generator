@@ -1,7 +1,7 @@
 Feature: TestGeneration page and the commands
 
   The page is a web interface of the SDK. People paste an updated feature and its tests to check the result quickly, so
-  the page must give the same code and the same messages as the commands.
+  the page must give the same code and the same messages as the commands. The website gives it a function to format code.
 
 Scenario Outline: the same result as the commands
     Given the features and tests of the samples and the demo
