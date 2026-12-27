@@ -1,7 +1,8 @@
 Feature: user stories on the website
 
   The stories show files and commands that readers copy. Each story is followed from its first to its last code
-  block, in a new project, so the website never shows something that this version doesn't do.
+  block, in a new project, so the website never shows something that this version doesn't do. The page about the first
+  test is followed in the same way.
 
 Scenario Outline: following a story
     Given a new project, and the story <story>
@@ -27,3 +28,8 @@ Scenario: the table of the oracle page in the story
     Given the page of the story about many teams
     When running and copying its table
     Then the copied rows are the ones of the feature file, without the outer pipes
+
+Scenario: following the page about the first test
+    Given a new project, and the page about the first test
+    When saving its files and running its commands, in the order of the page
+    Then the report fails only after the new example is added, and passes at the end
