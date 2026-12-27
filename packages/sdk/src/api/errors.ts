@@ -1,10 +1,7 @@
 import * as path from 'path';
 import type { IGeneratedFile } from './generate-files';
 
-/** An error that the caller can solve, such as a path that does not exist. */
-export class InputError extends Error {
-  name = 'InputError';
-}
+export { InputError } from './input-error';
 
 export interface IFailedFile {
   /** The input file, or nothing when the error is about several of them. */

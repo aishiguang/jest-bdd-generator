@@ -2,6 +2,7 @@
 import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@cucumber/gherkin';
 import { /* GherkinDocument, */ IdGenerator /* , PickleStep */ } from '@cucumber/messages';
 import * as prettier from 'prettier';
+import { formatTests } from '../api/from-source';
 import { JestToGherkin } from '../jest-to-gherkin';
 import { getTestsPath } from '../path-rules';
 import { Step } from '../types';
@@ -83,14 +84,10 @@ export class TestGenerator extends TestGeneratorFromSource {
     if (!testingCode) {
       return testingCode;
     }
-    try {
-      return await prettier.format(testingCode, { parser: 'typescript', filepath: pathTestsInput });
-    } catch (error) {
-      // Code with syntax errors can't be formatted. The command warns about them, and nothing gets lost.
-      if (this.transpiler?.syntaxErrors.length) {
-        return testingCode;
-      }
-      throw error;
-    }
+    return formatTests(testingCode, {
+      fileName: pathTestsInput,
+      hasSyntaxErrors: !!this.transpiler?.syntaxErrors.length,
+      format: prettier.format
+    });
   }
 }

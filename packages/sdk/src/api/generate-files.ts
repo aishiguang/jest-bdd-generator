@@ -1,8 +1,8 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { getDefaultTestsFolder, getRoot, listFiles, TESTS_EXTENSIONS } from '../path-rules';
-import { getSyntaxErrors } from '../transpiler';
 import { formatPath, GenerateError, IFailedFile, InputError } from './errors';
+import { warnAboutSyntaxErrorsInSource } from './from-source';
 
 const OUTPUT_PARAM = 'pathOutput';
 
@@ -71,10 +71,8 @@ export function getFirstTestsFile(): string {
 
 /** Warns about code that can't be read completely. The steps after a syntax error may be missing. */
 export function warnAboutSyntaxErrors(pathTestsInput: string, warn: (message: string) => void): void {
-  const [error] = getSyntaxErrors(fs.readFileSync(pathTestsInput).toString(), pathTestsInput);
-  if (error) {
-    warn(`${formatPath(pathTestsInput)}:${error}`);
-  }
+  const source = fs.readFileSync(pathTestsInput).toString();
+  warnAboutSyntaxErrorsInSource(source, { fileName: pathTestsInput, name: formatPath(pathTestsInput) }, warn);
 }
 
 export function isFolder(fullPath: string): boolean {

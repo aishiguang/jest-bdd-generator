@@ -177,6 +177,14 @@ export class TestGeneratorFromSource {
     return gherkinDocument;
     // return compile(gherkinDocument, 'uri.feature', newId);
   }
+
+  /** Whether a feature file has scenarios. */
+  hasScenarios(gherkinSource: string): boolean {
+    const { feature } = this.compileGherkinFromSource(gherkinSource);
+    const children = feature?.children.flatMap((child) => child.rule?.children ?? [child]) ?? [];
+    return children.some((child) => child.scenario);
+  }
+
   /**
    * Get steps details from source code. Includes statements, position, accessed variables, defined indentifiers
    * @param source TypeScript source code in Jest

@@ -8,12 +8,12 @@ import {
   getDefaultFeaturesFolder,
   getDefaultTestsFolder,
   getTestsPath,
-  hasScenarios,
   listFiles,
   matchTests,
   TESTS_EXTENSIONS
 } from '../path-rules';
-import { formatPath, InputError } from './errors';
+import { formatPath } from './errors';
+import { checkTests } from './from-source';
 import { generateFiles, IGeneratedFile, warnAboutSyntaxErrors } from './generate-files';
 
 export interface IGenTestOptions {
@@ -104,11 +104,14 @@ export async function genTest(options: IGenTestOptions = {}): Promise<IGenerated
           pathTestsInput: main,
           pathOtherTests: others
         });
-        generator.unknownIdentifiers.forEach((name) =>
-          warn(
-            `the tests do not have the identifier ${name} from the Examples. ` +
-              `Define or import it, or write "${name}" in the feature file if it is text.`
-          )
+        const reason = checkTests(
+          content,
+          {
+            generator,
+            gherkinSource: fs.readFileSync(fileOptions.pathGherkinInput).toString(),
+            name: formatPath(fileOptions.pathGherkinInput)
+          },
+          warn
         );
         generator.missingSteps.forEach(({ pathTests, title, step }) => {
           const file = formatPath(pathTests);
@@ -117,15 +120,8 @@ export async function genTest(options: IGenTestOptions = {}): Promise<IGenerated
               `To add it, use pathTestsInput=${file}`
           );
         });
-        if (content === '') {
-          return { reason: `every scenario of ${formatPath(fileOptions.pathGherkinInput)} has a test.` };
-        }
-        if (!content) {
-          throw new InputError('There is no Feature in this file.');
-        }
-        if (!hasScenarios(fileOptions.pathGherkinInput)) {
-          // Jest fails on a tests file without tests.
-          return { reason: `${formatPath(fileOptions.pathGherkinInput)} has no scenarios.` };
+        if (reason || !content) {
+          return { reason };
         }
         return { content, pathOutput: fs.existsSync(main) ? undefined : main };
       },

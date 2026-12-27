@@ -1,0 +1,15 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "TestGeneration: the page gives the same code and messages as the commands, such as for a cell of Examples that is not valid, and formats the tests",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "TestGeneration: tests with JSX keep their steps, and a file can be chosen again after it has changed",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}
