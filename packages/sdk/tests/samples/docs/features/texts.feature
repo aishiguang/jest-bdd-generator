@@ -6,3 +6,13 @@ Scenario: special characters
   And a path C:\temp or a/b
   * a <tag> without examples
   But "quotes" and 'quotes' stay
+
+Scenario Outline: single quotes and backslashes
+    Given a text <text>
+    Then it has <count> characters
+Examples:
+    | text            | count |
+    | 'it\'s'         | 4     |
+    | 'a \\\\ b'      | 5     |
+    | 'a\\nb'         | 3     |
+    | '"a \\\\\| b"'  | 0     |

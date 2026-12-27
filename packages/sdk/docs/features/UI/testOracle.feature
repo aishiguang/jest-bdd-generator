@@ -85,3 +85,35 @@ Scenario: copying the selected cells
     Given a page with the numbers 1.5 and -1.5, and the methods ceil and floor
     When dragging the mouse over the cells of floor, and clicking copy
     Then the clipboard only has the column of floor
+
+Scenario Outline: copying results that are React elements
+    Given a function that returns <kind>
+    When choosing "Gherkin" and clicking copy
+    Then the clipboard has the text that the cell shows, in quotes: <copied>
+Examples:
+    | kind                          | copied                 |
+    | "an element"                  | '"one"'                |
+    | "a component"                 | '"Hello Ann"'          |
+    | "elements in a list"          | '"one two"'            |
+    | "an element with spaces"      | '"few"'                |
+    | "an element with a quote"     | '"say \\\\\\\\"hi\\\\\\\\""' |
+    | "an element with a \| sign"   | '"a \\\\\| b"'         |
+    | "an element without text"     | '""'                   |
+
+Scenario Outline: copying other results
+    Given a function that returns <kind>
+    When choosing "Gherkin" and clicking copy
+    Then the clipboard has the result as it is: <copied>
+Examples:
+    | kind             | copied      |
+    | "text"           | " a \| b "  |
+    | "text in quotes" | '"one"'     |
+    | "a number"       | "1.5"       |
+    | "false"          | "false"     |
+    | "nothing"        | ""          |
+    | "a list of text" | "one,two"   |
+
+Scenario: copying React elements to a spreadsheet
+    Given a function that returns an element with a | sign
+    When choosing "XLS" and clicking copy
+    Then the clipboard has the text in quotes, and | has no backslash
