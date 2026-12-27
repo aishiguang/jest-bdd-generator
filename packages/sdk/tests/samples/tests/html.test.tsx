@@ -22,6 +22,27 @@ describe('html', () => {
     expect(result).toBe(html);
   });
 
+  test.each([
+    { element: <b>one</b>, html: '<b>one</b>' },
+    { element: <Title text="two" />, html: '<h1 title="two">two</h1>' },
+    {
+      element: (
+        <p>
+          one <b>two</b> <i>three</i>
+        </p>
+      ),
+      html: '<p>one <b>two</b> <i>3</i></p>'
+    },
+    { element: '<b>one</b>', html: '&lt;b&gt;one&lt;/b&gt;' }
+  ])('elements', ({ element, html }) => {
+    //@Given the element <element>
+    const result = renderToStaticMarkup(<>{element}</>);
+
+    //@Then its HTML is <html>
+    // The third example fails.
+    expect(result).toBe(html);
+  });
+
   test('a list with <li>', () => {
     //@Given a <ul> with two <li>
     const list = (

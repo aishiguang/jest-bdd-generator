@@ -237,8 +237,8 @@ describe('UI/testGeneration', () => {
   });
 
   test('a message about HTML without quotes', async () => {
-    //@Given a feature file with the cell <b>one</b>, without quotes
-    const feature = FEATURE.replace(NEW_NAME, '| <b>one</b> | "" |');
+    //@Given a feature file with the cell <b>one, without quotes and without its end
+    const feature = FEATURE.replace(NEW_NAME, '| <b>one | "" |');
     page = open(<TestGeneration testsSource={TESTS} featureSource={feature} />);
 
     //@When clicking "Generate test code from Gherkin Document and DEFINED STEPS"
@@ -246,13 +246,26 @@ describe('UI/testGeneration', () => {
 
     //@Then an <li> in the element with the role "alert" names the cell
     expect(getMessages()).toHaveLength(1);
-    expect(getMessages()[0].textContent).toContain('<b>one</b>');
+    expect(getMessages()[0].textContent).toContain('<b>one');
 
     //@And the page has the cell as text, and no <b>
     expect(page.querySelector('b')).toBeNull();
 
     //@And the result is empty
     expect(getEditors().result.value).toBe('');
+  });
+
+  test('a React element in the examples', async () => {
+    //@Given the tests of a React component, and a feature file with the cell <b>one</b>, without quotes
+    const feature = FEATURE.replace(NEW_NAME, '| <b>one</b> | "" |');
+    page = open(<TestGeneration testsSource={TESTS} featureSource={feature} />);
+
+    //@When clicking "Generate test code from Gherkin Document and DEFINED STEPS"
+    await clickAndWait('tests');
+
+    //@Then the result has the element, and the page has no message
+    expect(getEditors().result.value).toContain('name: <b>one</b>');
+    expect(getMessages()).toEqual([]);
   });
 
   test('opening the files', async () => {
