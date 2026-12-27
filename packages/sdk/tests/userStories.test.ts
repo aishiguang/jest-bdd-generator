@@ -13,7 +13,8 @@ import * as ts from 'typescript';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SDK_ROOT = path.join(__dirname, '..');
-const STORIES = path.join(SDK_ROOT, '../website/docs/userStories');
+const DOCS = path.join(SDK_ROOT, '../website/docs');
+const STORIES = path.join(DOCS, 'userStories');
 const TIMEOUT = 120000;
 const FEATURE = 'docs/features/plural.feature';
 
@@ -56,8 +57,8 @@ describe('user stories on the website', () => {
   }
 
   /** Saves the blocks that have a file name, and runs the bash blocks. Returns the results of the commands. */
-  function follow(story: string, isEnd: (line: string) => boolean = () => false) {
-    const page = fs.readFileSync(path.join(STORIES, `${story}.md`)).toString();
+  function follow(story: string, isEnd: (line: string) => boolean = () => false, folder = STORIES) {
+    const page = fs.readFileSync(path.join(folder, `${story}.md`)).toString();
     const results: ReturnType<typeof run>[] = [];
     for (const [, language, file, content] of page.matchAll(
       /^```(\w+)(?: title="([^"]+)")?\n(.*?)^```$/gms
@@ -174,6 +175,24 @@ describe('user stories on the website', () => {
         .filter((line) => line.startsWith('|'));
       expect(copied).toEqual(rows.map((line) => cells(line).slice(1, -1)));
       act(() => root.unmount());
+    },
+    TIMEOUT
+  );
+
+  test(
+    'following the page about the first test',
+    async () => {
+      //@Given a new project, and the page about the first test
+      const folder = path.join(DOCS, 'introduction');
+      expect(fs.existsSync(path.join(folder, 'firstTest.md'))).toBe(true);
+
+      //@When saving its files and running its commands, in the order of the page
+      const results = follow('firstTest', undefined, folder);
+
+      //@Then the report fails only after the new example is added, and passes at the end
+      expect(results.map(({ status }) => status)).toEqual([0, 0, 1, 0, 0]);
+      expect(results[1].output).toContain('2 scenarios (2 passed)');
+      expect(results[4].output).toContain('3 scenarios (3 passed)');
     },
     TIMEOUT
   );
