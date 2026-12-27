@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The buttons of `TestGeneration` work on websites that compile it in the loose mode of Babel, as Docusaurus does",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

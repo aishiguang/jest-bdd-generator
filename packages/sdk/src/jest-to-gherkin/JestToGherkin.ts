@@ -265,7 +265,8 @@ export class JestToGherkin extends Transpile {
           case 'Examples':
             const MIN_WITH = 8;
             const examples = (step as ExampleStep).examples;
-            const header = [...new Set(examples.flatMap((row) => Object.keys(row)))];
+            // `Array.from`, because a website may compile `[...value]` in a way that only works for arrays.
+            const header = Array.from(new Set(examples.flatMap((row) => Object.keys(row))));
             const widthsCols = new Array(header.length);
             widthsCols.fill(MIN_WITH);
             const getColMaxWidth = (val: string, i: number): string => {

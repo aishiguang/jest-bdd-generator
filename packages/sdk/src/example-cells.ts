@@ -93,7 +93,7 @@ export function getCodePattern(code: string): string {
       const double = JSON.stringify(name);
       const single = `'${double.slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'`;
       const forms = [text, double, single, ...(isKey && /^[\w$]+$/.test(name) ? [name] : [])];
-      return `(?:${[...new Set(forms)].map(escapeRegExp).join('|')})`;
+      return `(?:${Array.from(new Set(forms)).map(escapeRegExp).join('|')})`;
     })
     .join('\\s*');
 }

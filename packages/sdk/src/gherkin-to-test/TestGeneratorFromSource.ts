@@ -119,7 +119,7 @@ function hasSameExamples({ examples = [], codeColumns }: Partial<ExampleStep>, r
     examples.length === rows.length &&
     rows.every((row, i) => {
       const columns = new Set([...Object.keys(examples[i]), ...row.map(({ column }) => column)]);
-      return [...columns].every((column) => {
+      return Array.from(columns).every((column) => {
         const cell = row.find((item) => item.column === column)?.cell;
         const value = examples[i][column];
         if (!cell || value === undefined) {
@@ -357,7 +357,7 @@ export class TestGeneratorFromSource {
 
   /** The parameters of a test with `Examples`. */
   private getColumns(rows: ExampleRow[]): { name: string; code: string }[] {
-    return [...new Set(rows.flat().map(({ column }) => column))].map((name) => {
+    return Array.from(new Set(rows.flat().map(({ column }) => column))).map((name) => {
       const variable = toVariableName(name);
       const key = isIdentifier(name) ? name : JSON.stringify(name);
       return { name, code: variable === name ? name : `${key}: ${variable}` };
@@ -455,7 +455,7 @@ export class TestGeneratorFromSource {
       const keyword = ['And ', 'But ', '* '].includes(ownKeyword) ? (lastKeyword ?? 'Given ') : ownKeyword;
       lastKeyword = keyword;
 
-      const ownIndex = [...unusedSteps].find((i) => isSame(ownSteps[i]));
+      const ownIndex = Array.from(unusedSteps).find((i) => isSame(ownSteps[i]));
       if (ownIndex !== undefined) {
         unusedSteps.delete(ownIndex);
         const isPending = ownSteps[ownIndex].isPending;
