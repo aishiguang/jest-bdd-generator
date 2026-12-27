@@ -50,19 +50,17 @@ Unlike in Cucumber, the cells are JavaScript or JSON: `"Ada"` is text, and `Ada`
 ## Why you need it
 
 - **Cucumber and Jest want opposite things from your code.** Cucumber wants steps that many scenarios share. Jest wants tests that don't depend on anything else.
-- **Other tools make you choose a side.** You move to another test runner, or you write your Jest tests again as step definitions.
-- **Here you keep your tests.** The steps are comments, so the tests that you have can stay, and they run with Jest alone.
+- **Other tools make you choose a side.** Here the steps are comments, so you keep your Jest tests.
+- **With coding AI, you read the features instead of all the code.** They sum up complex behavior in plain words, and every statement in them is one that you can test.
 
 [See the reasons, and a comparison with other tools](./why.md)
 
 ## What you can do
 
-| You have | You get | |
-| --- | --- | --- |
-| A feature file | Jest tests with a place for the code of each step | [Generate tests](../genTests.md) |
-| Features and tests | A report in Cucumber style, with the result of every example | [Report the results](../genReports.md) |
-| Jest tests | A feature file | [Generate features](../genGherkins.md) |
-| A function with many inputs | A table of its results, to check and copy into `Examples` | [Test Oracle](../testOracle.md) |
+- [Generate tests](../genTests.md) from a feature file.
+- [Report the results](../genReports.md) in Cucumber style.
+- [Generate features](../genGherkins.md) from the tests that you have.
+- [Fill `Examples`](../testOracle.md) with the results of your function, and check them.
 
 ## Ways to use it
 
