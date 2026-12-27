@@ -19,7 +19,7 @@ It naturally matches the structure of Jest test files, aligning the behavior-dri
 | `Steps`                  | Code statements with `//@STEP` comments |
 
 :::warning Text in `Examples` needs quotes
-The cells of `Examples` are JavaScript or JSON: `"ceil"` is text, and `ceil` is an identifier that your tests have to define. See [Cells of Examples](../exampleCells.md).
+The cells of `Examples` are JavaScript or JSON: `"ceil"` is text, and `ceil` is an identifier that your tests have to define. With a `.test.tsx` file, a cell can also be a React element: `<b>hello</b>`. See [Cells of Examples](../exampleCells.md).
 :::
 
 ## Example: Mapping a Gherkin Scenario to Jest

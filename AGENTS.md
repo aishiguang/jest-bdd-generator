@@ -4,6 +4,7 @@
 This is a rule of the project, and it differs from Cucumber. In every feature file, and in every command:
 
 - `"hello"` is text. `hello` is an identifier that the tests have to define or import. Never treat them as the same.
+- `<b>hello</b>` is a React element, and only valid when the tests are a `.test.tsx` file. `"<b>hello</b>"` is text. The scenarios are in [`jsxCells.feature`](packages/sdk/docs/features/jsxCells.feature).
 - An empty cell is `undefined`.
 - A cell that is not a valid expression, such as `hello world`, is an error. Don't guess that it is text.
 - A line of dashes directly under the header, such as `| --- | --- |` or `---|---`, is a divider line and not an example.

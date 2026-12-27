@@ -33,11 +33,12 @@ skipDividerLines(matcher);
 const parser = new Parser(builder, matcher);
 
 /** The source code of a cell of `Examples`. */
-function getCellExpression({ value, location }: TableCell): string {
-  const expression = toExpression(value);
+function getCellExpression({ value, location }: TableCell, hasJsx: boolean): string {
+  const expression = toExpression(value, hasJsx);
   if (expression === undefined) {
     throw new Error(
       `(${location.line}:${location.column ?? 1}): the example ${value} is not valid. Write ${JSON.stringify(value)} if it is text. ` +
+        (!hasJsx && toExpression(value, true) ? 'A React element needs a .test.tsx file. ' : '') +
         CELL_RULE
     );
   }
@@ -114,7 +115,11 @@ function getOwnCode(
 }
 
 /** Whether the examples of the tests have the values of the feature file, maybe with another format. */
-function hasSameExamples({ examples = [], codeColumns }: Partial<ExampleStep>, rows: ExampleRow[]): boolean {
+function hasSameExamples(
+  { examples = [], codeColumns }: Partial<ExampleStep>,
+  rows: ExampleRow[],
+  hasJsx: boolean
+): boolean {
   return (
     examples.length === rows.length &&
     rows.every((row, i) => {
@@ -126,7 +131,7 @@ function hasSameExamples({ examples = [], codeColumns }: Partial<ExampleStep>, r
           return false;
         }
         const code = codeColumns?.[i]?.includes(column) ? String(value) : JSON.stringify(value);
-        return new RegExp(`^${getCodePattern(getCellExpression(cell))}$`).test(code);
+        return new RegExp(`^${getCodePattern(getCellExpression(cell, hasJsx))}$`).test(code);
       });
     })
   );
@@ -176,6 +181,11 @@ export class TestGeneratorFromSource {
     const gherkinDocument = parser.parse(gherkinDoc);
     return gherkinDocument;
     // return compile(gherkinDocument, 'uri.feature', newId);
+  }
+
+  /** Whether the tests can have React elements. */
+  private get hasJsx(): boolean {
+    return !!this.transpiler?.fileName.endsWith('.tsx');
   }
 
   /** Whether a feature file has scenarios. */
@@ -356,7 +366,7 @@ export class TestGeneratorFromSource {
     const lines = rows.map((row) => {
       const properties = row.map(({ column, cell }) => {
         const key = isIdentifier(column) ? column : JSON.stringify(column);
-        return `${key}: ${getCellExpression(cell)}`;
+        return `${key}: ${getCellExpression(cell, this.hasJsx)}`;
       });
       return `{${properties.join(', ')}}`;
     });
@@ -409,7 +419,7 @@ export class TestGeneratorFromSource {
 
     const edits: ISourceEdit[] = [];
     let parameters: string | undefined;
-    if (rows.length > 0 && !hasSameExamples(ownScenario as Partial<ExampleStep>, rows)) {
+    if (rows.length > 0 && !hasSameExamples(ownScenario as Partial<ExampleStep>, rows, this.hasJsx)) {
       const { expression } = call;
       const text = this.generateEach(getTestFunctionName(call), rows);
       edits.push({ start: expression.getStart(), end: expression.end, text });

@@ -1,4 +1,5 @@
 import * as ts from 'typescript';
+import { getJsxText } from './jsx-code';
 
 /** The tokens of a node, without comments. */
 function getTokens(node: ts.Node): ts.Node[] {
@@ -26,10 +27,10 @@ function getEndsWithoutSemicolon(node: ts.Node): Set<number> {
 }
 
 function getTokenText(token: ts.Node): string {
-  const text = token.getText();
   if (ts.isJsxText(token)) {
-    return text.replace(/\s*\n\s*/g, ' ');
+    return getJsxText(token);
   }
+  const text = token.getText();
   // Only template strings, and strings with a backslash at the end of the line, have line breaks.
   return text.replace(/\\\r?\n/g, '').replace(/\r?\n/g, '\\n');
 }
@@ -46,7 +47,7 @@ export function toSingleLine(node: ts.Node): string {
   const { text } = node.getSourceFile();
   const endsWithoutSemicolon = getEndsWithoutSemicolon(node);
   // Some tokens are empty, such as the end of a list.
-  const tokens = getTokens(node).filter((token) => token.getText() !== '');
+  const tokens = getTokens(node).filter((token) => ts.isJsxText(token) || token.getText() !== '');
 
   return tokens.reduce((line, token, i) => {
     const previous = tokens[i - 1] as ts.Node | undefined;
@@ -54,6 +55,10 @@ export function toSingleLine(node: ts.Node): string {
       return getTokenText(token);
     }
     const tokenText = getTokenText(token);
+    if (ts.isJsxText(token) || ts.isJsxText(previous)) {
+      // A space would be a part of the text.
+      return line + tokenText;
+    }
     const space = text.substring(previous.end, token.getStart());
     if (!/[\r\n]/.test(space)) {
       return line + space + tokenText;

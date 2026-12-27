@@ -33,6 +33,8 @@ Unlike the steps from CucumberJS, in unit testing the functions being tested sho
 | `1.5`, `true`, `null` | The number, boolean or null |
 | `"1.5"` | The text `1.5` |
 | `[1, 2]`, `{"a": 1}`, `new Date(0)` | The JavaScript expression |
+| `<b>hello</b>` | A React element. Only for a `.test.tsx` file. |
+| `"<b>hello</b>"` | The text `<b>hello</b>` |
 | Empty | `undefined` |
 | `hello world` | Not valid. Write `"hello world"`. |
 

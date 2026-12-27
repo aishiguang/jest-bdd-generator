@@ -1,13 +1,15 @@
 import * as ts from 'typescript';
+import { getJsxText, splitJsx } from './jsx-code';
 
 /**
  * The cells of `Examples` are JavaScript or JSON: `"hello"` is a string, and `hello` is an identifier that the tests
- * have to define.
+ * have to define. In the examples of a .test.tsx file, they can also be JSX: `<b>hello</b>` is a React element.
  */
 
 /** The rule in one line, for the help and the messages of the commands. */
 export const CELL_RULE =
-  'The cells of Examples are JavaScript or JSON: "hello" is text, and hello is an identifier that the tests define.';
+  'The cells of Examples are JavaScript or JSON: "hello" is text, and hello is an identifier that the tests define. ' +
+  'With a .test.tsx file, they can also be JSX: <b>hello</b> is a React element.';
 
 /**
  * The global variables of Node.js 20. `globalThis` can't be used instead, because the web UI runs in a browser, where
@@ -54,9 +56,11 @@ export function escapeRegExp(text: string): string {
 
 /**
  * Reads a cell as a JavaScript expression. An empty cell is `undefined`.
+ * @param hasJsx whether the cell can have React elements, which only a .test.tsx file can.
  * @returns the source code of the expression, or nothing when the cell is not a valid expression.
  */
-export function toExpression(cell: string): string | undefined {
+export function toExpression(cell: string, hasJsx: boolean = false): string | undefined {
+  const fileName = hasJsx ? 'cell.tsx' : 'cell.ts';
   if (cell.trim() === '') {
     return 'undefined';
   }
@@ -65,9 +69,9 @@ export function toExpression(cell: string): string | undefined {
     return undefined;
   }
   const source = `(${cell})`;
-  const { diagnostics } = ts.transpileModule(source, { reportDiagnostics: true });
+  const { diagnostics } = ts.transpileModule(source, { fileName, reportDiagnostics: true });
   const [statement, ...others] = ts.createSourceFile(
-    'cell.ts',
+    fileName,
     source,
     ts.ScriptTarget.ESNext,
     true
@@ -86,13 +90,11 @@ export function toExpression(cell: string): string | undefined {
   return isList ? undefined : cell;
 }
 
-/**
- * A pattern for the same expression with another format. The tests are formatted by Prettier, and the feature file is
- * not: `{"a":1}` is `{ a: 1 }` in the tests.
- */
-export function getCodePattern(code: string): string {
+type Token = { kind?: ts.SyntaxKind; text: string; value?: string; pattern?: string };
+
+function getTokens(code: string): Token[] {
   const scanner = ts.createScanner(ts.ScriptTarget.ESNext, true, undefined, code);
-  const tokens: { kind: ts.SyntaxKind; text: string; value?: string }[] = [];
+  const tokens: Token[] = [];
   for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
     const isString = kind === ts.SyntaxKind.StringLiteral && !scanner.isUnterminated();
     tokens.push({
@@ -101,6 +103,92 @@ export function getCodePattern(code: string): string {
       value: isString ? scanner.getTokenValue() : undefined
     });
   }
+  return tokens;
+}
+
+/** The patterns of the text of an attribute, with any quotes. */
+function getAttributePattern(initializer: ts.JsxAttributeValue): string {
+  if (ts.isJsxExpression(initializer)) {
+    const { expression } = initializer;
+    return expression && ts.isStringLiteral(expression) && /^[^\\"'&]*$/.test(expression.text)
+      ? getTextPattern(expression.text)
+      : getJsxExpressionPattern(initializer);
+  } else if (ts.isStringLiteral(initializer)) {
+    const text = initializer.getText().slice(1, -1);
+    return /^[^\\"'&]*$/.test(text) ? getTextPattern(text) : escapeRegExp(initializer.getText());
+  }
+  return getJsxPattern(initializer);
+}
+
+function getTextPattern(text: string): string {
+  const quoted = `(?:"${escapeRegExp(text)}"|'${escapeRegExp(text)}')`;
+  return `(?:${quoted}|\\{\\s*${quoted}\\s*\\})`;
+}
+
+function getJsxExpressionPattern({ expression, dotDotDotToken }: ts.JsxExpression): string {
+  // Without an expression, it is a comment.
+  return expression
+    ? `\\{\\s*${dotDotDotToken ? '\\.\\.\\.\\s*' : ''}${getCodePattern(expression.getText())}\\s*\\}`
+    : '';
+}
+
+function getAttributesPattern({ properties }: ts.JsxAttributes): string {
+  return properties
+    .map((property) => {
+      if (ts.isJsxSpreadAttribute(property)) {
+        return `\\s*\\{\\s*\\.\\.\\.\\s*${getCodePattern(property.expression.getText())}\\s*\\}`;
+      }
+      const { name, initializer } = property;
+      const value = initializer ? `\\s*=\\s*${getAttributePattern(initializer)}` : '';
+      return `\\s+${escapeRegExp(name.getText())}${value}`;
+    })
+    .join('');
+}
+
+/** A space of an element. Prettier writes `{" "}` at the end of a line. */
+const JSX_SPACE = `(?:\\s|\\{\\s*(?:" "|' ')\\s*\\})+`;
+
+function getChildrenPattern(children: readonly ts.JsxChild[]): string {
+  const parts = children.flatMap((child): string[] => {
+    if (ts.isJsxText(child)) {
+      return getJsxText(child)
+        .split(/(\s+)/)
+        .filter(Boolean)
+        .map((text) => (/^\s/.test(text) ? JSX_SPACE : escapeRegExp(text)));
+    } else if (ts.isJsxExpression(child)) {
+      const { expression } = child;
+      const isSpace = expression && ts.isStringLiteral(expression) && expression.text === ' ';
+      return [isSpace ? JSX_SPACE : getJsxExpressionPattern(child)];
+    }
+    return [getJsxPattern(child)];
+  });
+  return parts.filter((part, i) => part !== JSX_SPACE || parts[i - 1] !== JSX_SPACE).join('');
+}
+
+function getJsxPattern(node: ts.JsxElement | ts.JsxSelfClosingElement | ts.JsxFragment): string {
+  if (ts.isJsxFragment(node)) {
+    return `<\\s*>${getChildrenPattern(node.children)}<\\s*/\\s*>`;
+  }
+  const { tagName, attributes } = ts.isJsxElement(node) ? node.openingElement : node;
+  const tag = escapeRegExp(tagName.getText());
+  const start = `<\\s*${tag}${getAttributesPattern(attributes)}\\s*`;
+  return ts.isJsxElement(node)
+    ? `${start}>${getChildrenPattern(node.children)}<\\s*/\\s*${tag}\\s*>`
+    : `${start}/\\s*>`;
+}
+
+/**
+ * A pattern for the same expression with another format. The tests are formatted by Prettier, and the feature file is
+ * not: `{"a":1}` is `{ a: 1 }` in the tests.
+ */
+export function getCodePattern(code: string): string {
+  const parts = splitJsx(code) ?? [{ code }];
+  const tokens = parts.flatMap((part): Token[] =>
+    part.jsx
+      ? // Prettier adds parentheses to an element on several lines.
+        [{ text: '', pattern: `(?:\\(\\s*)?${getJsxPattern(part.jsx)}(?:\\s*\\))?` }]
+      : getTokens(part.code)
+  );
 
   const isClosing = (kind?: ts.SyntaxKind): boolean =>
     kind === ts.SyntaxKind.CloseBraceToken ||
@@ -109,7 +197,10 @@ export function getCodePattern(code: string): string {
 
   return tokens
     .filter(({ kind }, i) => !(kind === ts.SyntaxKind.CommaToken && isClosing(tokens[i + 1]?.kind)))
-    .map(({ kind, text, value }, i, all) => {
+    .map(({ kind, text, value, pattern }, i, all) => {
+      if (pattern !== undefined) {
+        return pattern;
+      }
       if (isClosing(kind)) {
         return `,?\\s*${escapeRegExp(text)}`;
       }

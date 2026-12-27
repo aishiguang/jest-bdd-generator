@@ -71,7 +71,9 @@ export class TestGenerator extends TestGeneratorFromSource {
     const otherFiles = pathOtherTests.map((file) => ({ file, steps: this.compileKnownSteps(file) }));
     const stepsOfOtherFiles = otherFiles.flatMap((other) => other.steps);
     const isBlank = !fs.existsSync(pathTestsInput);
-    const steps = isBlank ? this.compileKnownStepsFromSource('') : this.compileKnownSteps(pathTestsInput);
+    const steps = isBlank
+      ? this.compileKnownStepsFromSource('', path.basename(pathTestsInput))
+      : this.compileKnownSteps(pathTestsInput);
     const gherkinSource = fs.readFileSync(pathGherkinInput).toString();
     const isTest = (title: string) => (step: Step) => step.key === 'Scenario' && step.value === title;
     this.missingSteps = this.findMissingSteps(stepsOfOtherFiles, gherkinSource)

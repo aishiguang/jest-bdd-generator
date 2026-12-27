@@ -7,7 +7,7 @@ Bridgeing Jest tests to Gherkin feature files
 - [`packages/demo](packages/demo/README.md) - runnable examples that exercise the CLI commands, HTML report generationm and UI widgets against real test suits.
 - [`packages/website](packages/website/README.md) - Docusaurus documetation site.
 
-Before you change or write a feature file, read the [rule for the cells of `Examples`](packages/website/docs/exampleCells.md): they are JavaScript or JSON, so text needs quotes.
+Before you change or write a feature file, read the [rule for the cells of `Examples`](packages/website/docs/exampleCells.md): they are JavaScript or JSON, and also JSX for a `.test.tsx` file, so text needs quotes.
 
 Additional build and tooling configuration lives under `common/`, managed by Rush.
 
