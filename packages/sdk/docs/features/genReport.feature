@@ -30,6 +30,12 @@ Scenario: project folder with special characters
     When calling gen-report API
     Then the failing step has the error of Jest
 
+Scenario: error of a failing step is shown once
+    Given a test that fails in its last step
+    When calling gen-report API
+    Then the failure shows the message of Jest once, without a second Error prefix
+    And the stack trace of the test is shown once
+
 Scenario: test fails outside of its steps
     Given a test that fails in <place>
     When calling gen-report API

@@ -175,6 +175,28 @@ describe('gen-report bugs fixed in 1.x', () => {
     TIMEOUT
   );
 
+  test(
+    'error of a failing step is shown once',
+    async () => {
+      //@Given a test that fails in its last step
+      writePair('alpha', { result: 2 });
+
+      //@When calling gen-report API
+      const { output } = genReport('alpha');
+      // Jest prints its own report too. Only the failures that Cucumber prints are checked.
+      const failures = output.slice(output.indexOf('Failures:'), output.indexOf('1 scenario (1 failed)'));
+      const count = (text: string) => failures.split(text).length - 1;
+
+      //@Then the failure shows the message of Jest once, without a second Error prefix
+      expect(failures).not.toContain('Error: Error:');
+      expect(count('Error: expect(received).toBe(expected)')).toBe(1);
+
+      //@Then the stack trace of the test is shown once
+      expect(count(`alpha.test.ts:`)).toBe(1);
+    },
+    TIMEOUT
+  );
+
   test.each([
     { place: 'a beforeEach', message: 'hook is broken' },
     { place: 'a timeout', message: 'Exceeded timeout' }

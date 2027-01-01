@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report shows the error of a failing step once, without a second \"Error:\" and without the stack trace twice",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

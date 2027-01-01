@@ -693,16 +693,23 @@ export function registerDelegates(): void {
   registerSteps(delegates, getFeatureScenarios());
 }
 
+/** The line of a stack trace, like `    at Object.<anonymous> (tests/a.test.ts:3:5)`. */
+const STACK_FRAME = /^\s+at /;
+
+/**
+ * Turns a Jest failure into the error of a step. Jest gives one text with the name, the message and the stack, and
+ * Cucumber reads the name and message from `stack` and the frames from the rest of it. Keeping them apart shows each
+ * of them once.
+ */
 function errorBuilder(msg: string): Error {
-  const matched = msg.match(/Error: ([^\n]+)\n(.+)/);
-  const err = new Error();
-  if (!matched) {
-    err.message = msg;
-  } else {
-    err.message = matched[1];
-    err.stack = matched[2];
-  }
-  err.message = err.message.replace(/\u001b?\[\d+m/g, '');
+  const lines = msg.replace(/\u001b?\[\d+m/g, '').split('\n');
+  const firstFrame = lines.findIndex((line) => STACK_FRAME.test(line));
+  const frames = firstFrame === -1 ? [] : lines.slice(firstFrame);
+  const text = (firstFrame === -1 ? lines : lines.slice(0, firstFrame)).join('\n').trimEnd();
+  const [, name = 'Error', message = text] = text.match(/^(\w*Error): ([\s\S]*)$/) ?? [];
+  const err = new Error(message);
+  err.name = name;
+  err.stack = [`${name}: ${message}`, ...frames].join('\n');
   return err;
 }
 
