@@ -66,7 +66,7 @@ Scenario: tests that use it()
     When calling jbgen test with a new scenario
     Then the new test is an it() with the feature file and the line in its title
 
-Scenario Outline: brackets in <place>
+Scenario Outline: brackets in a name or a folder
     Given a feature file <file> with the scenario <name>
     When calling jbgen test
     Then the title of the new test is <title>

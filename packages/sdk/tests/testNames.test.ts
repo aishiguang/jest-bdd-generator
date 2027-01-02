@@ -350,7 +350,7 @@ describe('math', () => {
       title: 'add (docs/features/v2 (beta)/math.feature:3)'
     }
   ])(
-    'brackets in <place>',
+    'brackets in a name or a folder',
     async ({ file, name, title }) => {
       //@Given a feature file <file> with the scenario <name>
       write(file, FEATURE.replace('Scenario: add', `Scenario: ${name}`));
