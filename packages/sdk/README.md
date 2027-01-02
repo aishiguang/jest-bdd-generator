@@ -110,7 +110,7 @@ Your features, tests, commands and imports keep working. Check these points, bec
 - **The names of files generated from a folder** have changed: `gen-doc` writes `math.feature` instead of `math.test.feature`, and `gen-test` writes `math.test.ts` instead of `math.ts`. Delete the old ones.
 - **Subfolders are included, and kept in the output.** The report of `./docs/features/math/round.feature` is now `./docs/reports/math/round-report.html` instead of `./docs/reports/round-report.html`, so check scripts that open or upload it. `gen-report` without options also runs the tests in subfolders of `./tests`.
 - **The commands `gen-report`, `gen-doc`, `gen-test` and `gen-comments`** still work, but show a warning. The warning goes to the standard error, so scripts that read the output are not affected. Use `jbgen` instead, as described under "Commands".
-- **Generated tests look different.** A scenario without examples becomes a plain `test()` instead of a `test.each()` with an empty table, and the code is indented.
+- **Generated tests look different.** A scenario without examples becomes a plain `test()` instead of a `test.each()` with an empty table, and the code is indented. The title of a new test ends with its feature file and line, such as `add (docs/features/math.feature:3)`. Existing tests keep their titles, and all commands read both kinds.
 - **Generated features look different.** The `Examples` come after the steps, and text values have quotes, such as `"one"`.
 - A backslash before a slash, as in `//@Then the result is N \/ 3`, is optional in a step comment. Versions before 1.0 needed it, and those comments keep working: `N \/ 3` and `N / 3` are the same step.
 
@@ -124,6 +124,34 @@ Your features, tests, commands and imports keep working. Check these points, bec
 
 `jbgen` is short for `jest-bdd-generator`, and both names do the same. Add `--help` to see the options of a command.
 
+The title of a test that `jbgen test` generates is the name of its scenario, then the feature file and the line of the scenario: `add (docs/features/math.feature:3)`. When the test fails in the output of Jest, its title shows which scenario to read. The other commands read the title without that part, and `jbgen test` updates the line when the scenario moves.
+
+`jbgen report --json` prints one JSON object instead of the progress of Cucumber, for scripts and AI harnesses. The HTML report is still written, and the exit code is the same:
+
+```json
+{
+  "success": false,
+  "reports": ["docs/reports/tests-report.html"],
+  "scenarios": { "total": 2, "passed": 1, "failed": 1, "pending": 0, "undefined": 0, "ambiguous": 0, "skipped": 0 },
+  "steps": { "total": 4, "passed": 3, "failed": 1, "pending": 0, "undefined": 0, "ambiguous": 0, "skipped": 0 },
+  "failures": [
+    {
+      "feature": "docs/features/math.feature",
+      "line": 3,
+      "scenario": "add",
+      "status": "failed",
+      "step": { "text": "Then the sum is 2", "line": 5 },
+      "message": "expect(received).toBe(expected) // Object.is equality\n\nExpected: 2\nReceived: 3",
+      "expected": "2",
+      "received": "3",
+      "code": { "file": "tests/math.test.ts", "line": 8 }
+    }
+  ]
+}
+```
+
+A failure of a Scenario Outline also has `exampleLine`, the line of its example. Undefined and ambiguous scenarios are failures too, and pending ones are only counted. When an option is not valid, the object is `{ "success": false, "error": "..." }`.
+
 Install the package in your project first, with `npm install --save-dev jest-bdd-generator`. Without it, `npx jbgen` looks for another package with the name `jbgen`, which is not ours. `npx jest-bdd-generator report` always finds this package.
 
 The commands of earlier versions, such as `gen-report`, still work, but they show a warning because they will be removed in a later version. Replace `gen-report`, `gen-test`, `gen-doc` and `gen-comments` with `jbgen report`, `jbgen test`, `jbgen doc` and `jbgen comments`. The options are the same.
@@ -134,6 +162,7 @@ Everything that the commands do is also a function. The commands only read the o
 | Command | Function | Result |
 | --- | --- | --- |
 | `jbgen report` | `runTests()` | `false` when a scenario failed |
+| `jbgen report --json` | `runTestsWithSummary()` | The object that `--json` prints |
 | `jbgen doc` | `genDoc()` | The generated files |
 | `jbgen test` | `genTest()` | The generated files |
 | `jbgen comments` | `genComments()` | The generated files |
