@@ -158,6 +158,11 @@ const calls = JSON.parse(fs.readFileSync(process.argv[2]));
 })();
 `;
 
+/** The tests that the commands generate, with the titles that the page gives them: the names of the scenarios only. */
+function withoutFeatureLinks(code: string): string {
+  return code.replace(/ \([^()"]*\.feature:\d+\)"/g, '"');
+}
+
 describe('TestGeneration page and the commands', () => {
   let samples: Record<string, Source> = {};
   let sources: Record<string, Source> = {};
@@ -271,7 +276,8 @@ describe('TestGeneration page and the commands', () => {
     render(sources[name]);
     const page = await generate(command);
     const expected = commandResults.get(`${command} ${name}`)!;
-    expect(page.content).toBe(expected.content);
+    // The page has no path of the feature file, so its tests have the names of the scenarios only.
+    expect(page.content).toBe(withoutFeatureLinks(expected.content));
     expect(page.messages.map(removeNames)).toEqual(expected.messages.map(removeNames));
     return page;
   }

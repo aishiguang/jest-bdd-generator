@@ -261,7 +261,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       });
 
       //@And the new scenario is added once
-      expect(count(first, 'test("new"')).toBe(1);
+      expect(count(first, 'test("new (docs/features/math.feature:')).toBe(1);
 
       //@And the output of the second call is the same as the first
       expect(second).toBe(first);
@@ -281,7 +281,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       const output = generate(feature, getTests(`${ADD}\n${EXTRA_TEST}`));
 
       //@Then the tests have the order of the feature
-      expect([...output.matchAll(/test\("(\w+)"/g)].map(([, name]) => name)).toEqual(names);
+      expect([...output.matchAll(/test\("(\w+)[" ]/g)].map(([, name]) => name)).toEqual(names);
     },
     TIMEOUT
   );

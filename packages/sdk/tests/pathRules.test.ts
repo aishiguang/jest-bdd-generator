@@ -593,7 +593,7 @@ Scenario: ceil
       expect(status).toBe(0);
 
       //@Then the output is the content of math.test.ts with ceil added
-      expect(output).toMatch(/test\("round"[\s\S]+test\("ceil"/);
+      expect(output).toMatch(/test\("round"[\s\S]+test\("ceil \(docs\/features\/math\.feature:\d+\)"/);
       expect(output).toContain('//@Given a number to round');
 
       //@Then ceil reuses the steps of both files
@@ -601,7 +601,7 @@ Scenario: ceil
       expect(output).toContain('FROM: (Scenario)floor');
 
       //@Then floor is not generated again
-      expect(output).not.toContain('test("floor"');
+      expect(output).not.toContain('test("floor');
 
       //@Then no existing file is changed
       expect(list('tests')).toEqual(['math.test.ts', 'math/floor.test.ts']);
@@ -623,8 +623,8 @@ Scenario: ceil
       run('gen-test', 'pathGherkinInput=./docs/features/math.feature');
 
       //@Then tests/math.test.ts is created with only ceil
-      expect(read('tests/math.test.ts')).toContain('test("ceil"');
-      expect(read('tests/math.test.ts')).not.toContain('test("round"');
+      expect(read('tests/math.test.ts')).toContain('test("ceil (docs/features/math.feature:');
+      expect(read('tests/math.test.ts')).not.toContain('test("round');
       expectValid('tests/math.test.ts');
 
       //@When calling gen-test with a feature file that has only round
@@ -676,7 +676,7 @@ Scenario: ceil
       ]);
 
       //@And no tests are generated for floor
-      expect(output).not.toContain('test("floor"');
+      expect(output).not.toContain('test("floor');
 
       //@When calling gen-test with that tests file as pathTestsInput
       const updated = run(

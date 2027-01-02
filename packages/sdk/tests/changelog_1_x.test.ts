@@ -159,7 +159,9 @@ describe('update to 1.x', () => {
       expect(generated).toContain('TODO');
 
       //@Then the file should have properly wrapped around `describe()`
-      expect(generated).toMatch(/\ndescribe\("math", \(\) => \{\n {2}test\("add numbers"[\s\S]+\n\}\);\n$/);
+      expect(generated).toMatch(
+        /\ndescribe\("math", \(\) => \{\n {2}test\("add numbers \(docs\/features\/math\.feature:\d+\)"[\s\S]+\n\}\);\n$/
+      );
     },
     TIMEOUT
   );
@@ -184,7 +186,7 @@ describe('update to 1.x', () => {
 
       //@Then the file has the import and the outermost `describe()`
       expect(read('tests/math.test.ts')).toMatch(
-        /^import \{[^}]*\btest\b[^}]*\} from "@jest\/globals";\n\ndescribe\("math", \(\) => \{\n {2}test\("add numbers"[\s\S]+\n\}\);\n$/
+        /^import \{[^}]*\btest\b[^}]*\} from "@jest\/globals";\n\ndescribe\("math", \(\) => \{\n {2}test\("add numbers \(docs\/features\/math\.feature:\d+\)"[\s\S]+\n\}\);\n$/
       );
     },
     TIMEOUT
@@ -211,7 +213,7 @@ describe('update to 1.x', () => {
 
       //@Then the steps are reused from the default file
       expect(output).toContain('expect(sum).toBe(2);');
-      expect(output).toContain('test("add again"');
+      expect(output).toContain('test("add again (docs/features/math.feature:');
 
       //@Then the default file is not overwritten
       expect(read('tests/math.test.ts')).toBe(MATH_TEST);
@@ -236,13 +238,13 @@ describe('update to 1.x', () => {
     const generated = read('out/math.test.ts');
 
     //@Then the tests will be generated without test.each()
-    expect(generated).toContain('test("add numbers"');
-    expect(generated).toContain(`test("it's another one"`);
+    expect(generated).toContain('test("add numbers (docs/features/math.feature:3)"');
+    expect(generated).toContain(`test("it's another one (docs/features/math.feature:8)"`);
     expect(generated).toContain('//@Given it is odd');
     expect(generated).not.toContain('.each(');
 
     //@Then the testFn will not have parameters
-    expect(generated).toContain('test("add numbers", async () => {');
+    expect(generated).toContain('test("add numbers (docs/features/math.feature:3)", async () => {');
   });
 
   test.each([

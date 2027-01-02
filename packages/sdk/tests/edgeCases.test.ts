@@ -152,7 +152,7 @@ describe('commands do not crash on unusual input', () => {
       const { status, output } = run('gen-test', 'pathGherkinInput=./docs/features');
 
       //@Then the tests of the valid file are generated
-      expect(read('tests/math.test.ts')).toContain('test("add"');
+      expect(read('tests/math.test.ts')).toContain('test("add (docs/features/math.feature:');
 
       //@Then a short message names the invalid file
       expect(output).toContain('broken.feature');
@@ -354,7 +354,11 @@ describe('commands do not crash on unusual input', () => {
       table: '| word |\n| 1 |\n\nExamples:\n| word |\n| 2 |',
       expected: '{ word: 1 }, { word: 2 }'
     },
-    { style: 'no rows', table: '| word |', expected: 'test("add", async () =>' }
+    {
+      style: 'no rows',
+      table: '| word |',
+      expected: 'test("add (docs/features/math.feature:3)", async () =>'
+    }
   ])(
     'every style of Gherkin examples',
     async ({ table, expected }) => {
@@ -464,7 +468,7 @@ describe('commands do not crash on unusual input', () => {
 
       //@Then the generated tests are valid
       expectValid(output);
-      expect(output).toContain('test("new"');
+      expect(output).toContain('test("new (docs/features/math.feature:');
     },
     TIMEOUT
   );

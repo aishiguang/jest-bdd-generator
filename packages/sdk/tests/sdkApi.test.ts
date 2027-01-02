@@ -465,8 +465,8 @@ export const wrong: number = new JestToGherkin().generateComments();
       //@Then only the scenario without a test is generated
       expect(result).toHaveLength(1);
       expect(result[0].pathOutput).toBe(path.join(cwd, 'tests/deep/text.test.ts'));
-      expect(result[0].content).toContain('"split"');
-      expect(result[0].content).not.toContain('"trim"');
+      expect(result[0].content).toContain('"split (docs/features/deep/text.feature:');
+      expect(result[0].content).not.toMatch(/"trim[" ]/);
     },
     TIMEOUT
   );

@@ -58,6 +58,11 @@ Examples:
 | -1  | 0      |
 `;
 
+/** The tests that the commands generate, with the titles that the page gives them: the names of the scenarios only. */
+function withoutFeatureLinks(code: string): string {
+  return code.replace(/ \([^()"]*\.feature:\d+\)"/g, '"');
+}
+
 describe('TestGeneration page', () => {
   let cwd = '';
   let element: HTMLElement;
@@ -168,7 +173,8 @@ describe('TestGeneration page', () => {
       });
       const expected = fs.readFileSync(path.join(cwd, 'out.test.ts')).toString();
       expect(expected).toContain('add one to a negative number');
-      expect(result).toBe(expected);
+      // The page has no path of the feature file, so its tests have the names of the scenarios only.
+      expect(result).toBe(withoutFeatureLinks(expected));
     },
     TIMEOUT
   );

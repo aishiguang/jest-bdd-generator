@@ -258,10 +258,9 @@ describe('math', () => {
       write('docs/features/math.feature', FEATURE);
       write(
         'tests/math.test.ts',
-        getTests().replace(
-          'expect(input - 1).toBe(0);',
-          "// TODO: implement assertions here;\n    return 'pending';"
-        )
+        getTests()
+          .replace("test('subtract', () => {", "test('subtract', async () => {")
+          .replace('expect(input - 1).toBe(0);', "// TODO: implement assertions here;\n    return 'pending';")
       );
 
       //@When calling jbgen report --json
@@ -319,16 +318,19 @@ describe('math', () => {
     async () => {
       write('docs/features/math.feature', FEATURE);
       write('tests/math.test.ts', getTests(3));
-      const script = `
-        const { runTests, runTestsWithSummary } = require('jest-bdd-generator');
-        runTestsWithSummary().then(async (summary) => {
-          const passed = await runTests();
-          console.log('\\n' + JSON.stringify({ summary, passed }));
-        });`;
+      // It has to be a file: the workers of Jest would run the code of `node -e` again.
+      write(
+        'call.cjs',
+        `const { runTests, runTestsWithSummary } = require('jest-bdd-generator');
+runTestsWithSummary().then(async (summary) => {
+  const passed = await runTests();
+  require('fs').writeFileSync('result.json', JSON.stringify({ summary, passed }));
+});`
+      );
 
       //@When calling runTestsWithSummary() of the SDK
-      const { stdout } = runNode('-e', script);
-      const { summary, passed } = JSON.parse(stdout.trim().split('\n').pop() ?? '');
+      runNode('call.cjs');
+      const { summary, passed } = JSON.parse(fs.readFileSync(path.join(cwd, 'result.json')).toString());
 
       //@Then it returns the object that jbgen report --json prints
       expect(summary).toEqual(runJson('report').json);

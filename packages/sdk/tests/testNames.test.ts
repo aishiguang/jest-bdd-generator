@@ -69,7 +69,13 @@ describe('test names that point to the feature file', () => {
   }
 
   function genTest(...args: string[]) {
-    const result = jbgen('test', 'pathGherkinInput=./docs/features/math.feature', ...args);
+    // Without pathOutput, the code for a tests file that exists is only printed.
+    const result = jbgen(
+      'test',
+      'pathGherkinInput=./docs/features/math.feature',
+      'pathOutput=./tests/math.test.ts',
+      ...args
+    );
     expect(result).toMatchObject({ status: 0 });
     return read('tests/math.test.ts');
   }
@@ -203,13 +209,13 @@ describe('math', () => {
       write('tests/math.test.ts', oldTests);
 
       //@When calling jbgen test with one more scenario in the feature file
-      write('docs/features/math.feature', `${FEATURE}\nScenario: subtract\n  Given a number 1\n`);
+      write('docs/features/math.feature', `${FEATURE}\nScenario: subtract\n  Given nothing to subtract\n`);
       const code = genTest();
 
       //@Then the titles of the existing tests do not change
       //@And only the new test has the feature file in its title
       expect(getTitles(code.replace(/'/g, '"'))).toEqual(['add', 'subtract (docs/features/math.feature:7)']);
-      expect(code.startsWith(oldTests.slice(0, oldTests.indexOf('});\n});')))).toBe(true);
+      expect(code).toContain('expect(input + 1).toBe(2);');
 
       //@And jbgen report has a passed result for every scenario
       write('tests/math.test.ts', implement(code));

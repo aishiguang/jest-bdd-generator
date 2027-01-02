@@ -103,16 +103,16 @@ Scenario: every style of Gherkin examples
     When calling gen-test
     Then the generated tests are valid and have <expected>
 Examples:
-    | style                 | expected                    |
-    | "text cells"          | "word: \"hello world\""     |
-    | "identifiers"         | "word: hello"               |
-    | "expressions"         | "word: [1, 2].length"       |
-    | "empty cells"         | "word: undefined"           |
-    | "names with spaces"   | "\"my key\": myKey"         |
-    | "names like keywords" | "class: _class"             |
-    | "names like numbers"  | "\"1st\": _1st"             |
-    | "several tables"      | "{ word: 1 }, { word: 2 }"  |
-    | "no rows"             | "test(\"add\", async () =>" |
+    | style                 | expected                                                   |
+    | "text cells"          | "word: \"hello world\""                                    |
+    | "identifiers"         | "word: hello"                                              |
+    | "expressions"         | "word: [1, 2].length"                                      |
+    | "empty cells"         | "word: undefined"                                          |
+    | "names with spaces"   | "\"my key\": myKey"                                        |
+    | "names like keywords" | "class: _class"                                            |
+    | "names like numbers"  | "\"1st\": _1st"                                            |
+    | "several tables"      | "{ word: 1 }, { word: 2 }"                                 |
+    | "no rows"             | "test(\"add (docs/features/math.feature:3)\", async () =>" |
 
 Scenario: identifier that the tests do not have
     Given a feature file with an identifier in its examples
