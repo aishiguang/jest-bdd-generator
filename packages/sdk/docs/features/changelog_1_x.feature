@@ -5,6 +5,11 @@ Scenario: npm audit
     When running npm audit
     Then there should be no vulnerabilities reported
     
+Scenario: Node.js 20 or later
+    Given the package.json of jest-bdd-generator
+    Then its engines accept Node.js 20, 22, and 24 and later
+    And they do not accept Node.js 18 or 21
+
 Scenario: generate tests CLI without tests input specified
     Given a pathGherkinInput in the CLI
     And pathTestsInput is not specified

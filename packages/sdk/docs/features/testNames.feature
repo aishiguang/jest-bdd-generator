@@ -22,6 +22,8 @@ Scenario: the other commands read the title without the feature file
     Then each scenario has its own Jest result
     When calling jbgen doc
     Then the names of the scenarios have no feature file
+    When calling jbgen comments
+    Then the titles of the tests stay the same
     When calling jbgen test again
     Then the tests file stays the same
 
@@ -47,3 +49,30 @@ Scenario: code that is not generated from a file has the name only
     Given the SDK generates tests from the text of a feature, without its path
     When generating the tests
     Then the title of the new test is the name of the scenario
+
+Scenario: a test.todo() of version 0.3.1 keeps its title
+    Given a tests file with test.todo("add") for the scenario "add"
+    When calling jbgen test
+    Then the test gets the code of its steps
+    And its title is still "add"
+
+Scenario: a scenario in a Rule
+    Given a feature file with the scenario "add" on line 6, inside a Rule
+    When calling jbgen test
+    Then the title of the new test is "add (docs/features/math.feature:6)"
+
+Scenario: tests that use it()
+    Given a tests file that only imports it()
+    When calling jbgen test with a new scenario
+    Then the new test is an it() with the feature file and the line in its title
+
+Scenario Outline: brackets in <place>
+    Given a feature file <file> with the scenario <name>
+    When calling jbgen test
+    Then the title of the new test is <title>
+    And jbgen report has a passed result for the scenario
+    And jbgen doc names the scenario <name>
+Examples:
+    | place                    | file                                    | name         | title                                                  |
+    | "the name of a scenario" | "docs/features/math.feature"            | "add (fast)" | "add (fast) (docs/features/math.feature:3)"            |
+    | "the name of a folder"   | "docs/features/v2 (beta)/math.feature"  | "add"        | "add (docs/features/v2 (beta)/math.feature:3)"         |

@@ -54,3 +54,23 @@ Scenario: the SDK returns the same object
     When calling runTestsWithSummary() of the SDK
     Then it returns the object that jbgen report --json prints
     And runTests() still returns whether the scenarios passed
+
+Scenario: --help shows --json
+    When calling jbgen report --help
+    Then the help has --json and what it prints
+
+Scenario: a feature file in a subfolder
+    Given the feature file docs/features/math/round.feature, whose scenario fails
+    When calling jbgen report --json with that feature file
+    Then the failure has the path docs/features/math/round.feature
+    And the report is docs/reports/math/round-report.html
+
+Scenario: a step of the Background fails
+    Given a feature whose Background has a step that fails in Jest
+    When calling jbgen report --json
+    Then the failing step has the line of the Background
+
+Scenario: a test fails outside of its steps
+    Given a test whose beforeEach() throws an error
+    When calling jbgen report --json
+    Then the failure has the status "failed" and the error of the hook in its message
