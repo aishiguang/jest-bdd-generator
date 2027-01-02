@@ -52,7 +52,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "Support all styles of Jest tests, such as test.todo(), titles and examples in variables, and arrow functions without braces",
+      "comment": "Support more styles of Jest tests, such as titles and examples in variables, and arrow functions without braces",
       "type": "patch"
     },
     {

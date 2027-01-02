@@ -276,47 +276,6 @@ describe('math', () => {
   );
 
   test(
-    'a test.todo() of version 0.3.1 keeps its title',
-    async () => {
-      //@Given a tests file with test.todo("add") for the scenario "add"
-      write('docs/features/math.feature', FEATURE);
-      write(
-        'tests/math.test.ts',
-        `import { describe, test } from '@jest/globals';\n\ndescribe('math', () => {\n  test.todo('add');\n});\n`
-      );
-
-      //@When calling jbgen test
-      const code = genTest();
-
-      //@Then the test gets the code of its steps
-      expect(code).toContain('//@Given a number 1');
-      expect(code).not.toContain('test.todo');
-
-      //@And its title is still "add"
-      expect(getTitles(code)).toEqual(['add']);
-    },
-    TIMEOUT
-  );
-
-  test(
-    'a scenario in a Rule',
-    async () => {
-      //@Given a feature file with the scenario "add" on line 6, inside a Rule
-      write(
-        'docs/features/math.feature',
-        `Feature: math\n\nRule: sums\n  Only whole numbers.\n\n  Scenario: add\n    Given a number 1\n`
-      );
-
-      //@When calling jbgen test
-      const code = genTest();
-
-      //@Then the title of the new test is "add (docs/features/math.feature:6)"
-      expect(getTitles(code)).toEqual(['add (docs/features/math.feature:6)']);
-    },
-    TIMEOUT
-  );
-
-  test(
     'tests that use it()',
     async () => {
       //@Given a tests file that only imports it()

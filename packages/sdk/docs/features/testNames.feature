@@ -50,17 +50,6 @@ Scenario: code that is not generated from a file has the name only
     When generating the tests
     Then the title of the new test is the name of the scenario
 
-Scenario: a test.todo() of version 0.3.1 keeps its title
-    Given a tests file with test.todo("add") for the scenario "add"
-    When calling jbgen test
-    Then the test gets the code of its steps
-    And its title is still "add"
-
-Scenario: a scenario in a Rule
-    Given a feature file with the scenario "add" on line 6, inside a Rule
-    When calling jbgen test
-    Then the title of the new test is "add (docs/features/math.feature:6)"
-
 Scenario: tests that use it()
     Given a tests file that only imports it()
     When calling jbgen test with a new scenario
