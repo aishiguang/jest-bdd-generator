@@ -53,7 +53,7 @@ describe('React elements in Examples', () => {
     );
   }
 
-  /** The tests as Prettier formats them, so that `jbgen test` changes nothing but the examples. */
+  /** The tests as Prettier formats them, so that `jbgen testfile` changes nothing but the examples. */
   function getTests(elements: string[], assertion = 'expect(element).toBeTruthy();') {
     return `import { describe, test, expect } from "@jest/globals";
 import React from "react";
@@ -92,8 +92,8 @@ describe("page", () => {
       writeFeature(cell);
       write('tests/page.test.tsx', getTests(['<hr />'], 'expect(typeof element).toBe("object");'));
 
-      //@When calling jbgen test
-      const { status, output } = run('test', 'pathOutput=./tests/page.test.tsx');
+      //@When calling jbgen testfile
+      const { status, output } = run('testfile', 'pathOutput=./tests/page.test.tsx');
       expect(output).not.toContain('Warning');
       expect(status).toBe(0);
 
@@ -118,8 +118,8 @@ describe("page", () => {
       const tests = getTests(['1']).replace(/const Title.*\n/, '');
       write('tests/page.test.ts', tests);
 
-      //@When calling jbgen test
-      const { status, output } = run('test', 'pathOutput=./tests/page.test.ts');
+      //@When calling jbgen testfile
+      const { status, output } = run('testfile', 'pathOutput=./tests/page.test.ts');
 
       //@Then the message has the position and the text of the cell, and names .test.tsx
       expect(output).toContain(`${FEATURE_PATH}: (8:3)`);
@@ -146,8 +146,8 @@ describe("page", () => {
       writeFeature(cell);
       write('tests/page.test.tsx', getTests(['<hr />']));
 
-      //@When calling jbgen test
-      const { status, output } = run('test');
+      //@When calling jbgen testfile
+      const { status, output } = run('testfile');
 
       //@Then the message has the position and the text of the cell
       expect(output).toContain(`${FEATURE_PATH}: (8:3)`);
@@ -166,8 +166,8 @@ describe("page", () => {
       //@Given a feature file with an element, and no tests file
       writeFeature('<b>one</b>');
 
-      //@When calling jbgen test with pathTestsInput=./tests/page.test.tsx
-      const { status, output } = run('test', 'pathTestsInput=./tests/page.test.tsx');
+      //@When calling jbgen testfile with pathTestsInput=./tests/page.test.tsx
+      const { status, output } = run('testfile', 'pathTestsInput=./tests/page.test.tsx');
       expect(output).toMatch(/Generated .*tests\/page\.test\.tsx/);
       expect(status).toBe(0);
 
@@ -233,10 +233,10 @@ describe("page", () => {
       expect(output).toMatch(/✖[^\n]*/);
       expect(output.match(/1\) Scenario[^]*/)![0]).toContain('one | two');
 
-      //@When calling jbgen test with the same feature file
+      //@When calling jbgen testfile with the same feature file
       const steps = read(FEATURE_PATH).replace(/^.*expect\(.*\n/m, '');
       write(FEATURE_PATH, steps);
-      expect(run('test', 'pathOutput=./tests/page.test.tsx').status).toBe(0);
+      expect(run('testfile', 'pathOutput=./tests/page.test.tsx').status).toBe(0);
 
       //@Then the tests are not changed
       expect(read('tests/page.test.tsx')).toBe(tests);
@@ -259,9 +259,9 @@ describe("page", () => {
       writeFeature(cell);
       write('tests/page.test.tsx', getTests([code]).replace('test.each([', 'test.each([/* my rows */'));
 
-      //@When calling jbgen report and jbgen test
+      //@When calling jbgen report and jbgen testfile
       const report = run('report');
-      const { output } = run('test');
+      const { output } = run('testfile');
 
       //@Then the scenario is reported as passed
       expect(report.output).toContain('1 scenario (1 passed)');

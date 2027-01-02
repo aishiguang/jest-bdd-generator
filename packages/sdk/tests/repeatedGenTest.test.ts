@@ -14,7 +14,7 @@ const PAY_TEST = `test('pay a cart', () => {
     expect(cart).toBe(1);
   });`;
 
-describe('Calling jbgen test again on its own output', () => {
+describe('Calling jbgen testfile again on its own output', () => {
   let cwd = '';
 
   beforeEach(() => {
@@ -39,13 +39,13 @@ describe('Calling jbgen test again on its own output', () => {
     );
   }
 
-  /** Calls jbgen test, and returns the output. */
+  /** Calls jbgen testfile, and returns the output. */
   function generate(testsFile: string, outputFile: string): string {
     const { status, stderr } = child_process.spawnSync(
       process.execPath,
       [
         path.join(SDK_ROOT, 'bin/jbgen.js'),
-        'test',
+        'testfile',
         'pathGherkinInput=./found.feature',
         `pathTestsInput=./${testsFile}`,
         `pathOutput=./${outputFile}`
@@ -111,7 +111,7 @@ describe('Calling jbgen test again on its own output', () => {
       //@Given a feature and tests with <case>
       writeProject(scenarios, tests);
 
-      //@When calling jbgen test, and again with its output as the tests
+      //@When calling jbgen testfile, and again with its output as the tests
       const first = generate('found.test.ts', 'first.test.ts');
       const second = generate('first.test.ts', 'second.test.ts');
 
@@ -127,7 +127,7 @@ describe('Calling jbgen test again on its own output', () => {
   test(
     'own changes in the output stay',
     async () => {
-      //@Given the output of jbgen test, with own notes around and inside of a FOUND block, and own code under it
+      //@Given the output of jbgen testfile, with own notes around and inside of a FOUND block, and own code under it
       writeProject(`${PAY_SCENARIO}\n${SHARE_SCENARIO}`, PAY_TEST);
       const first = generate('found.test.ts', 'first.test.ts');
       const changed = first
@@ -135,7 +135,7 @@ describe('Calling jbgen test again on its own output', () => {
         .replace('*/\n', '*/\n    // note below\n    const own = 2;\n');
       write('changed.test.ts', changed);
 
-      //@When calling jbgen test again
+      //@When calling jbgen testfile again
       const second = generate('changed.test.ts', 'second.test.ts');
 
       //@Then all of them stay, and no FOUND block is added
@@ -161,7 +161,7 @@ describe('Calling jbgen test again on its own output', () => {
   });`
       );
 
-      //@When calling jbgen test twice
+      //@When calling jbgen testfile twice
       const first = generate('found.test.ts', 'first.test.ts');
       const second = generate('first.test.ts', 'second.test.ts');
 
@@ -175,7 +175,7 @@ describe('Calling jbgen test again on its own output', () => {
   test(
     'step that is written later',
     async () => {
-      //@Given the output of jbgen test, where the FOUND block is replaced by the step and its code
+      //@Given the output of jbgen testfile, where the FOUND block is replaced by the step and its code
       writeProject(`${PAY_SCENARIO}\n${SHARE_SCENARIO}`, PAY_TEST);
       const first = generate('found.test.ts', 'first.test.ts');
       write(
@@ -183,7 +183,7 @@ describe('Calling jbgen test again on its own output', () => {
         first.replace(/\/\*\*[\s\S]*?\n\*\/\n/, '//@Given a cart\n    const cart = 2;\n')
       );
 
-      //@When calling jbgen test again
+      //@When calling jbgen testfile again
       const second = generate('changed.test.ts', 'second.test.ts');
 
       //@Then no FOUND block is added

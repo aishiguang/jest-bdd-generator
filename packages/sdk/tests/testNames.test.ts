@@ -71,7 +71,7 @@ describe('test names that point to the feature file', () => {
   function genTest(...args: string[]) {
     // Without pathOutput, the code for a tests file that exists is only printed.
     const result = jbgen(
-      'test',
+      'testfile',
       'pathGherkinInput=./docs/features/math.feature',
       'pathOutput=./tests/math.test.ts',
       ...args
@@ -96,7 +96,7 @@ describe('test names that point to the feature file', () => {
       //@Given a feature file docs/features/math.feature with the scenario "add" on line 3
       write('docs/features/math.feature', FEATURE);
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const code = genTest();
 
       //@Then the title of the new test is "add (docs/features/math.feature:3)"
@@ -117,7 +117,7 @@ describe('test names that point to the feature file', () => {
       //@Given a feature file with the Scenario Outline "add <a>" on line 3
       write('docs/features/math.feature', OUTLINE);
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const code = genTest();
 
       //@Then the title of the new test is "add <a> (docs/features/math.feature:3)"
@@ -135,7 +135,7 @@ describe('test names that point to the feature file', () => {
   test(
     'the other commands read the title without the feature file',
     async () => {
-      //@Given tests that jbgen test generated, with the feature file in their titles
+      //@Given tests that jbgen testfile generated, with the feature file in their titles
       write('docs/features/math.feature', `${FEATURE}\n${OUTLINE.replace('Feature: math\n', '')}`);
       const code = implement(genTest());
       write('tests/math.test.ts', code);
@@ -172,7 +172,7 @@ describe('test names that point to the feature file', () => {
       //@Then the titles of the tests stay the same
       expect(getTitles(read('commented.test.ts'))).toEqual(getTitles(code));
 
-      //@When calling jbgen test again
+      //@When calling jbgen testfile again
       genTest();
 
       //@Then the tests file stays the same
@@ -184,7 +184,7 @@ describe('test names that point to the feature file', () => {
   test(
     'the line follows the scenario',
     async () => {
-      //@Given tests that jbgen test generated
+      //@Given tests that jbgen testfile generated
       write('docs/features/math.feature', FEATURE);
       const code = implement(genTest());
       write('tests/math.test.ts', code);
@@ -192,7 +192,7 @@ describe('test names that point to the feature file', () => {
       //@And the scenario moves to another line of the feature file
       write('docs/features/math.feature', FEATURE.replace('\nScenario', '\n# the first numbers\n\nScenario'));
 
-      //@When calling jbgen test again
+      //@When calling jbgen testfile again
       const updated = genTest();
 
       //@Then only the line in the title of its test changes
@@ -219,7 +219,7 @@ describe('math', () => {
 `;
       write('tests/math.test.ts', oldTests);
 
-      //@When calling jbgen test with one more scenario in the feature file
+      //@When calling jbgen testfile with one more scenario in the feature file
       write('docs/features/math.feature', `${FEATURE}\nScenario: subtract\n  Given nothing to subtract\n`);
       const code = genTest();
 
@@ -243,8 +243,11 @@ describe('math', () => {
       //@Given the command runs in the folder of the project
       write('docs/features/math.feature', FEATURE);
 
-      //@When calling jbgen test with the full path of the feature file
-      const result = jbgen('test', `pathGherkinInput=${path.join(cwd, 'docs', 'features', 'math.feature')}`);
+      //@When calling jbgen testfile with the full path of the feature file
+      const result = jbgen(
+        'testfile',
+        `pathGherkinInput=${path.join(cwd, 'docs', 'features', 'math.feature')}`
+      );
       expect(result).toMatchObject({ status: 0 });
 
       //@Then the title has the path from the folder of the project, with forward slashes
@@ -284,7 +287,7 @@ describe('math', () => {
         `import { describe, it, expect } from '@jest/globals';\n\ndescribe('math', () => {\n  it('add', () => {\n    //@Given a number 1\n    const input = 1;\n\n    //@Then the sum is 2\n    expect(input + 1).toBe(2);\n  });\n});\n`
       );
 
-      //@When calling jbgen test with a new scenario
+      //@When calling jbgen testfile with a new scenario
       write('docs/features/math.feature', `${FEATURE}\nScenario: subtract\n  Given a number 1\n`);
       const code = genTest();
 
@@ -315,8 +318,8 @@ describe('math', () => {
       write(file, FEATURE.replace('Scenario: add', `Scenario: ${name}`));
       const testsFile = file.replace('docs/features', 'tests').replace(/\.feature$/, '.test.ts');
 
-      //@When calling jbgen test
-      const result = jbgen('test', `pathGherkinInput=./${file}`, `pathOutput=./${testsFile}`);
+      //@When calling jbgen testfile
+      const result = jbgen('testfile', `pathGherkinInput=./${file}`, `pathOutput=./${testsFile}`);
       expect(result).toMatchObject({ status: 0 });
       const code = read(testsFile);
 

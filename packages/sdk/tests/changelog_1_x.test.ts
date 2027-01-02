@@ -432,11 +432,11 @@ exports.runCLI = (...args) => {
   test.each([
     { command: 'jbgen', subcommand: 'report', expected: '1 scenario (1 passed)' },
     { command: 'jbgen', subcommand: 'doc', expected: 'Feature: math' },
-    { command: 'jbgen', subcommand: 'test', expected: 'describe(' },
+    { command: 'jbgen', subcommand: 'testfile', expected: 'describe(' },
     { command: 'jbgen', subcommand: 'comments', expected: '//@Given a number' },
     { command: 'jest-bdd-generator', subcommand: 'report', expected: '1 scenario (1 passed)' },
     { command: 'jest-bdd-generator', subcommand: 'doc', expected: 'Feature: math' },
-    { command: 'jest-bdd-generator', subcommand: 'test', expected: 'describe(' },
+    { command: 'jest-bdd-generator', subcommand: 'testfile', expected: 'describe(' },
     { command: 'jest-bdd-generator', subcommand: 'comments', expected: '//@Given a number' }
   ])(
     'unified CLI entry',
@@ -449,7 +449,7 @@ exports.runCLI = (...args) => {
       const args = {
         report: ['pathTestsInput=./tests/math.test.ts', 'pathFeatureInput=./docs/features/math.feature'],
         doc: ['pathTestsInput=./tests/math.test.ts', 'pathOutput=./out/generated'],
-        test: ['pathGherkinInput=./docs/features/math.feature', 'pathOutput=./out/generated'],
+        testfile: ['pathGherkinInput=./docs/features/math.feature', 'pathOutput=./out/generated'],
         comments: ['pathTestsInput=./tests/math.test.ts', 'pathOutput=./out/generated']
       }[subcommand];
       const { status, output } = runBin(command, subcommand, ...(args ?? []));
@@ -472,7 +472,7 @@ exports.runCLI = (...args) => {
       const { status, output } = runBin(command, 'unknown');
 
       //@Then the available subcommands are listed
-      ['report', 'doc', 'test', 'comments'].forEach((subcommand) => {
+      ['report', 'doc', 'testfile', 'comments'].forEach((subcommand) => {
         expect(output).toMatch(new RegExp(`^\\s+${subcommand}\\s`, 'm'));
       });
 
@@ -480,6 +480,24 @@ exports.runCLI = (...args) => {
       expect(status).toBe(1);
     }
   );
+
+  test('jbgen test is not a subcommand', async () => {
+    //@Given a project that uses jest-bdd-generator
+    write('docs/features/math.feature', MATH_FEATURE);
+
+    //@When running jbgen test with a feature file
+    const { status, output } = runBin('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+
+    //@Then no tests file is written
+    expect(fs.existsSync(path.join(cwd, 'tests/math.test.ts'))).toBe(false);
+
+    //@And the output says that test is unknown, and lists testfile
+    expect(output).toContain('Unknown command: test');
+    expect(output).toMatch(/^\s+testfile\s/m);
+
+    //@And the command should exit with an error code
+    expect(status).toBe(1);
+  });
 
   test.each([
     { command: 'jbgen', usage: 'Usage: jbgen report' },
@@ -505,7 +523,7 @@ exports.runCLI = (...args) => {
   test.each([
     { old: 'gen-report', new: 'jbgen report' },
     { old: 'gen-doc', new: 'jbgen doc' },
-    { old: 'gen-test', new: 'jbgen test' },
+    { old: 'gen-test', new: 'jbgen testfile' },
     { old: 'gen-comments', new: 'jbgen comments' }
   ])(
     'old command names',

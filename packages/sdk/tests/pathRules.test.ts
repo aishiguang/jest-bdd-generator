@@ -536,7 +536,7 @@ describe('path rules for features and tests', () => {
   );
 
   test.each([
-    { command: 'jbgen test', file: 'button.test.tsx' },
+    { command: 'jbgen testfile', file: 'button.test.tsx' },
     { command: 'jbgen comments', file: 'button.test.tsx' }
   ])(
     'React tests keep their ending',
@@ -549,7 +549,7 @@ describe('path rules for features and tests', () => {
       const { status, output } = run(
         'jbgen',
         command.split(' ')[1],
-        command === 'jbgen test'
+        command === 'jbgen testfile'
           ? 'pathGherkinInput=./docs/features/button.feature'
           : 'pathTestsInput=./tests/button.test.tsx',
         'pathOutput=./out/'
@@ -666,7 +666,7 @@ Scenario: ceil
       }
 
       //@When calling gen-test with the feature file
-      const { status, output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+      const { status, output } = run('jbgen', 'testfile', 'pathGherkinInput=./docs/features/math.feature');
       expect(status).toBe(0);
 
       //@Then a warning has the tests file, the test and the new step, and how to add it
@@ -681,7 +681,7 @@ Scenario: ceil
       //@When calling gen-test with that tests file as pathTestsInput
       const updated = run(
         'jbgen',
-        'test',
+        'testfile',
         'pathGherkinInput=./docs/features/math.feature',
         `pathTestsInput=tests/${file}`
       );
@@ -710,7 +710,7 @@ Scenario: ceil
       );
 
       //@When calling gen-test with the feature file
-      const { output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+      const { output } = run('jbgen', 'testfile', 'pathGherkinInput=./docs/features/math.feature');
 
       //@Then there is no warning
       expect(output).not.toContain('Warning');
@@ -739,7 +739,7 @@ Scenario: ceil
       );
 
       //@When calling gen-test with the feature file
-      const { output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+      const { output } = run('jbgen', 'testfile', 'pathGherkinInput=./docs/features/math.feature');
 
       //@Then a short message says that every scenario has a test
       expect(output).toBe('Nothing to generate: every scenario of docs/features/math.feature has a test.\n');

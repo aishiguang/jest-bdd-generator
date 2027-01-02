@@ -168,7 +168,7 @@ describe('TestGeneration page', () => {
 
       //@Then the result is the same as the one of genTest
       const args = ['pathGherkinInput=./docs/features/numbers.feature', 'pathOutput=./out.test.ts'];
-      child_process.spawnSync(process.execPath, [path.join(SDK_ROOT, 'bin/jbgen.js'), 'test', ...args], {
+      child_process.spawnSync(process.execPath, [path.join(SDK_ROOT, 'bin/jbgen.js'), 'testfile', ...args], {
         cwd
       });
       const expected = fs.readFileSync(path.join(cwd, 'out.test.ts')).toString();

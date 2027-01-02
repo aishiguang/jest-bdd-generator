@@ -29,7 +29,7 @@ function count(text: string, part: string): number {
   return text.split(part).length - 1;
 }
 
-describe('jbgen test keeps the code that people wrote', () => {
+describe('jbgen testfile keeps the code that people wrote', () => {
   let cwd = '';
 
   beforeEach(() => {
@@ -60,7 +60,7 @@ describe('jbgen test keeps the code that people wrote', () => {
     return { status, output: `${stdout}${stderr}` };
   }
 
-  /** Replaces the tests by the output of jbgen test, and returns it. */
+  /** Replaces the tests by the output of jbgen testfile, and returns it. */
   function generate(feature?: string, tests?: string): string {
     if (feature !== undefined) {
       write('docs/features/math.feature', feature);
@@ -69,7 +69,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       write('tests/math.test.ts', tests);
     }
     const { status, output } = run(
-      'test',
+      'testfile',
       'pathGherkinInput=./docs/features/math.feature',
       'pathOutput=./tests/math.test.ts'
     );
@@ -84,7 +84,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       const index = ['first', 'middle', 'last'].indexOf(position);
       const steps = STEPS.map((step, i) => (i === index ? `${step} renamed` : step));
 
-      //@When calling jbgen test, and again with its output as the tests
+      //@When calling jbgen testfile, and again with its output as the tests
       const first = generate(getFeature(getScenario('add', steps)), getTests(ADD));
       const second = generate();
 
@@ -116,7 +116,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       //@Given a test with code in every step, and a feature without one of the steps
       const feature = getFeature(getScenario('add', [STEPS[0], STEPS[2]]));
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const output = generate(feature, getTests(ADD));
 
       //@Then the test is not changed
@@ -128,10 +128,10 @@ describe('jbgen test keeps the code that people wrote', () => {
   test(
     'template of a renamed step',
     async () => {
-      //@Given a step that only has the TODO of jbgen test, and is renamed in the feature
+      //@Given a step that only has the TODO of jbgen testfile, and is renamed in the feature
       generate(getFeature(getScenario('add', [...STEPS, 'Then new'])), getTests(ADD));
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const output = generate(getFeature(getScenario('add', [...STEPS, 'Then newer'])));
 
       //@Then only the new step has a TODO
@@ -150,7 +150,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       const tests = getTests(`${ADD.slice(0, -6)}\n    //@Given one\n    expect(a).toBe(1);\n  });`);
       const feature = getFeature(getScenario('add', [...STEPS, 'Given one']));
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const output = generate(feature, tests);
 
       //@Then the test is not changed
@@ -243,7 +243,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       const { feature = FEATURE, tests } = OWN_CODE[code];
       const isRenamed = code === 'a feature with another name';
 
-      //@When calling jbgen test, and again with its output as the tests
+      //@When calling jbgen testfile, and again with its output as the tests
       const first = generate(isRenamed ? feature.replace('Feature: math', 'Feature: maths') : feature, tests);
       const second = generate();
 
@@ -277,7 +277,7 @@ describe('jbgen test keeps the code that people wrote', () => {
       const names = ['before', 'add', 'between', 'extra', 'after', 'later'];
       const feature = getFeature(...names.map((name) => getScenario(name, ['Given a step'])));
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const output = generate(feature, getTests(`${ADD}\n${EXTRA_TEST}`));
 
       //@Then the tests have the order of the feature
@@ -289,7 +289,7 @@ describe('jbgen test keeps the code that people wrote', () => {
   test(
     'renamed step in a report',
     async () => {
-      //@Given a test with a renamed step, after calling jbgen test
+      //@Given a test with a renamed step, after calling jbgen testfile
       const output = generate(
         getFeature(getScenario('add', [STEPS[0], 'When renamed', STEPS[2]])),
         getTests(ADD)

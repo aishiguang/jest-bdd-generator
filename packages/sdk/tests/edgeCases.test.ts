@@ -389,8 +389,8 @@ describe('commands do not crash on unusual input', () => {
         'Feature: math\n\nScenario Outline: add\n  Given a number\n\nExamples:\n| a | b | c |\n| hello | undefined | Math |\n'
       );
 
-      //@When calling jbgen test without a definition in the tests
-      const { status, output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+      //@When calling jbgen testfile without a definition in the tests
+      const { status, output } = run('jbgen', 'testfile', 'pathGherkinInput=./docs/features/math.feature');
       expect(status).toBe(0);
 
       //@Then a warning names the identifier and how to write it as text
@@ -399,9 +399,9 @@ describe('commands do not crash on unusual input', () => {
       expect(warnings[0]).toContain('hello');
       expect(warnings[0]).toContain('"hello"');
 
-      //@When calling jbgen test with a definition in the tests
+      //@When calling jbgen testfile with a definition in the tests
       write('tests/math.test.ts', getTests(ADD_TEST, `const hello = 1;`));
-      const defined = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+      const defined = run('jbgen', 'testfile', 'pathGherkinInput=./docs/features/math.feature');
 
       //@Then there is no warning
       expect(defined.output).not.toContain('Warning');
@@ -462,8 +462,8 @@ describe('commands do not crash on unusual input', () => {
       write('docs/features/math.feature', 'Feature: math\n\nScenario: new\n  Given a */ b\n');
       write('tests/math.test.ts', getTests(ADD_TEST.replace('a number', 'a */ b')));
 
-      //@When calling jbgen test
-      const { status, output } = run('jbgen', 'test', 'pathGherkinInput=./docs/features/math.feature');
+      //@When calling jbgen testfile
+      const { status, output } = run('jbgen', 'testfile', 'pathGherkinInput=./docs/features/math.feature');
       expect(status).toBe(0);
 
       //@Then the generated tests are valid

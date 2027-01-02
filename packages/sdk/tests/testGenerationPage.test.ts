@@ -43,10 +43,10 @@ const DEMO_ROOT = path.join(SDK_ROOT, '../demo');
 
 type Source = { feature: string; tests: string };
 type Result = { content: string; messages: string[] };
-type Command = 'test' | 'doc' | 'comments';
+type Command = 'testfile' | 'doc' | 'comments';
 
 const BUTTONS: Record<Command, string> = {
-  test: 'Generate test code',
+  testfile: 'Generate test code',
   doc: 'Generate Gherkin',
   comments: 'Generate comments'
 };
@@ -136,7 +136,7 @@ const calls = JSON.parse(fs.readFileSync(process.argv[2]));
 (async () => {
   const results = [];
   for (const { command, options } of calls) {
-    const execute = { test: sdk.genTest, doc: sdk.genDoc, comments: sdk.genComments }[command];
+    const execute = { testfile: sdk.genTest, doc: sdk.genDoc, comments: sdk.genComments }[command];
     try {
       const [file] = await execute(options);
       results.push({
@@ -190,12 +190,12 @@ describe('TestGeneration page and the commands', () => {
       const pathTestsInput = `./files/${i}.test.${name.includes('JSX') ? 'tsx' : 'ts'}`;
       fs.writeFileSync(path.join(cwd, pathGherkinInput), feature);
       fs.writeFileSync(path.join(cwd, pathTestsInput), tests);
-      return (['test', 'doc', 'comments'] as const).map((command) => ({
+      return (['testfile', 'doc', 'comments'] as const).map((command) => ({
         name,
         command,
         options: {
           pathTestsInput,
-          ...(command === 'test' ? { pathGherkinInput } : {}),
+          ...(command === 'testfile' ? { pathGherkinInput } : {}),
           ...(command === 'comments' ? {} : { pathOutput: `./files/${i}.${command}.out` })
         }
       }));
@@ -283,7 +283,7 @@ describe('TestGeneration page and the commands', () => {
   }
 
   test.each([
-    { button: 'Generate test code', command: 'test' },
+    { button: 'Generate test code', command: 'testfile' },
     { button: 'Generate Gherkin', command: 'doc' },
     { button: 'Generate comments', command: 'comments' }
   ] as const)('the same result as the commands', async ({ command }) => {
@@ -311,9 +311,9 @@ describe('TestGeneration page and the commands', () => {
   ])('the same result for unusual input', async ({ input, message }) => {
     //@Given <input>
     expect(sources[input]).toBeDefined();
-    //@When generating the tests on the page and with jbgen test
+    //@When generating the tests on the page and with jbgen testfile
     //@Then both have the same code and the same messages
-    const { messages } = await expectSameResult('test', input);
+    const { messages } = await expectSameResult('testfile', input);
     expect(messages.join('\n')).toContain(message ?? '');
     expect(messages).toHaveLength(message ? 1 : 0);
   });
@@ -322,7 +322,7 @@ describe('TestGeneration page and the commands', () => {
     //@Given a feature without scenarios
     render({ feature: 'Feature: cart\n', tests: TESTS });
     //@When generating the tests on the page
-    const { content, messages } = await generate('test');
+    const { content, messages } = await generate('testfile');
     //@Then a message says that there is nothing to generate
     expect(content).toBe('');
     expect(messages).toEqual(['Nothing to generate: The feature has no scenarios.']);
@@ -344,18 +344,18 @@ describe('TestGeneration page and the commands', () => {
   test('a mistake does not leave the last result', async () => {
     //@Given a result on the page
     render({ feature: FEATURE, tests: TESTS });
-    const first = await generate('test');
+    const first = await generate('testfile');
     expect(first.content).toContain('count the items');
     expect(first.messages).toEqual([]);
     //@When pasting a feature with a mistake and generating the tests again
     type(getEditors().feature, FEATURE.replace('"one"', 'one item'));
-    const second = await generate('test');
+    const second = await generate('testfile');
     //@Then the page has a message instead of the last result
     expect(second.content).toBe('');
     expect(second.messages).toHaveLength(1);
     //@And the message goes away when the mistake is corrected
     type(getEditors().feature, FEATURE.replace('"one"', '"two"'));
-    const third = await generate('test');
+    const third = await generate('testfile');
     expect(third.content).toContain('two');
     expect(third.messages).toEqual([]);
   });
@@ -393,12 +393,12 @@ describe('TestGeneration page and the commands', () => {
   test('another example on the same page', () => {
     //@Given a page with a feature and its tests
     render({ feature: FEATURE, tests: TESTS });
-    expect(getButton('test').disabled).toBe(false);
+    expect(getButton('testfile').disabled).toBe(false);
     //@When the website shows a page without a feature
     render({ tests: TESTS });
     //@Then the feature of the last page is not used any more
     expect(getEditors().feature.value).toBe('');
-    expect(getButton('test').disabled).toBe(true);
+    expect(getButton('testfile').disabled).toBe(true);
     expect(getButton('doc').disabled).toBe(false);
   });
 });

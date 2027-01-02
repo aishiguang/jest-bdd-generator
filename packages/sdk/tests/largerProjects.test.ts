@@ -41,10 +41,10 @@ describe('Tests of larger projects', () => {
     return { status, output: `${stdout}${stderr}` };
   }
 
-  /** Replaces the tests by the ones that jbgen test generates from them. */
+  /** Replaces the tests by the ones that jbgen testfile generates from them. */
   function regenerate() {
     const { status } = run(
-      'test',
+      'testfile',
       'pathGherkinInput=./docs/features/post.feature',
       'pathOutput=./out.test.ts'
     );
@@ -190,7 +190,7 @@ describe('post', () => {
 `
       );
 
-      //@When calling jbgen report, jbgen doc and jbgen test
+      //@When calling jbgen report, jbgen doc and jbgen testfile
       const { status, output } = run('report');
       expect(run('doc', 'pathOutput=./out.feature').status).toBe(0);
       const generated = regenerate();
@@ -232,7 +232,7 @@ describe('post', () => {
 `
       );
 
-      //@When calling jbgen report and jbgen test
+      //@When calling jbgen report and jbgen testfile
       const { status, output } = run('report');
       const generated = regenerate();
 
@@ -272,7 +272,7 @@ describe('post', () => {
 `
       );
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const generated = regenerate();
 
       //@Then the new test has a TODO for the step
@@ -308,7 +308,7 @@ describe('post', () => {
 `
       );
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const generated = regenerate();
 
       //@Then the generated tests have the throw only once
@@ -348,7 +348,7 @@ describe('post', () => {
 `
       );
 
-      //@When calling jbgen test
+      //@When calling jbgen testfile
       const generated = regenerate();
 
       //@Then the generated tests have the code of the step only once

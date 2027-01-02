@@ -253,7 +253,7 @@ describe('Reports agree with Jest', () => {
   );
 
   test(
-    'the big project after jbgen test',
+    'the big project after jbgen testfile',
     async () => {
       //@Given the features and tests of the SDK, the demo and the samples in one project
       writeBigProject();
@@ -274,9 +274,9 @@ describe('Reports agree with Jest', () => {
       };
       const original = readTests();
 
-      //@When calling jbgen test for all of them, and replacing the tests by its output
+      //@When calling jbgen testfile for all of them, and replacing the tests by its output
       const args = [
-        'test',
+        'testfile',
         'pathGherkinInput=./docs/features',
         'pathTestsInput=./tests',
         'pathOutput=./tests'
@@ -481,11 +481,11 @@ describe('Reports agree with Jest', () => {
       );
       const source = read('tests/math.test.ts');
 
-      //@When calling jbgen report and jbgen test
+      //@When calling jbgen report and jbgen testfile
       const { output } = run('report');
-      expect(run('test', 'pathGherkinInput=./docs/features/math.feature', 'pathOutput=./out.ts').status).toBe(
-        0
-      );
+      expect(
+        run('testfile', 'pathGherkinInput=./docs/features/math.feature', 'pathOutput=./out.ts').status
+      ).toBe(0);
 
       //@Then the scenario is reported as passed
       expect(output).toContain('1 scenario (1 passed)');
