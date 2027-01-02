@@ -2,7 +2,7 @@
   "changes": [
     {
       "packageName": "jest-bdd-generator",
-      "comment": "The title of a test that jbgen test generates ends with its feature file and line, such as `add (docs/features/math.feature:3)`, so that a failure in the output of Jest points to its scenario. All commands read titles with and without it, and existing titles stay as they are",
+      "comment": "The title of a test that jbgen testfile generates ends with its feature file and line, such as `add (docs/features/math.feature:3)`, so that a failure in the output of Jest points to its scenario. All commands read titles with and without it, and existing titles stay as they are",
       "type": "minor"
     },
     {

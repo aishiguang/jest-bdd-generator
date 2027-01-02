@@ -47,7 +47,7 @@ Unlike in Cucumber, the cells are JavaScript or JSON: `"Ada"` is text, and `Ada`
 ## 3. Generate the test
 
 ```bash
-npx jbgen test pathGherkinInput=./docs/features/greet.feature
+npx jbgen testfile pathGherkinInput=./docs/features/greet.feature
 ```
 
 You get `./tests/greet.test.ts`, with your examples and a TODO for each step.
@@ -115,7 +115,7 @@ npx jbgen report
 The report fails now, because no test has the new example. Update the test, and your code of the steps stays:
 
 ```bash
-npx jbgen test pathGherkinInput=./docs/features/greet.feature pathOutput=./tests/greet.test.ts
+npx jbgen testfile pathGherkinInput=./docs/features/greet.feature pathOutput=./tests/greet.test.ts
 npx jbgen report
 ```
 

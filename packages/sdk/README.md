@@ -82,7 +82,7 @@ Use a folder at any level to run a part of the tree. The reports and generated f
 ```bash
 npx jbgen report                                           # everything
 npx jbgen report pathFeatureInput=./docs/features/math     # docs/reports/math/tests-report.html
-npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
+npx jbgen testfile pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
 ```
 
 # Requirements
@@ -118,13 +118,13 @@ Your features, tests, commands and imports keep working. Check these points, bec
 | Command | What it does |
 | --- | --- |
 | `npx jbgen report` | Runs the tests and writes a Cucumber style HTML report |
-| `npx jbgen test` | Generates tests from a feature file |
+| `npx jbgen testfile` | Generates or updates the tests file of a feature file |
 | `npx jbgen doc` | Generates a feature file from the tests |
 | `npx jbgen comments` | Adds the step comments to the tests |
 
 `jbgen` is short for `jest-bdd-generator`, and both names do the same. Add `--help` to see the options of a command.
 
-The title of a test that `jbgen test` generates is the name of its scenario, then the feature file and the line of the scenario: `add (docs/features/math.feature:3)`. When the test fails in the output of Jest, its title shows which scenario to read. The other commands read the title without that part, and `jbgen test` updates the line when the scenario moves.
+The title of a test that `jbgen testfile` generates is the name of its scenario, then the feature file and the line of the scenario: `add (docs/features/math.feature:3)`. When the test fails in the output of Jest, its title shows which scenario to read. The other commands read the title without that part, and `jbgen testfile` updates the line when the scenario moves.
 
 `jbgen report --json` prints one JSON object instead of the progress of Cucumber, for scripts and AI harnesses. The HTML report is still written, and the exit code is the same:
 
@@ -154,7 +154,7 @@ A failure of a Scenario Outline also has `exampleLine`, the line of its example.
 
 Install the package in your project first, with `npm install --save-dev jest-bdd-generator`. Without it, `npx jbgen` looks for another package with the name `jbgen`, which is not ours. `npx jest-bdd-generator report` always finds this package.
 
-The commands of earlier versions, such as `gen-report`, still work, but they show a warning because they will be removed in a later version. Replace `gen-report`, `gen-test`, `gen-doc` and `gen-comments` with `jbgen report`, `jbgen test`, `jbgen doc` and `jbgen comments`. The options are the same.
+The commands of earlier versions, such as `gen-report`, still work, but they show a warning because they will be removed in a later version. Replace `gen-report`, `gen-test`, `gen-doc` and `gen-comments` with `jbgen report`, `jbgen testfile`, `jbgen doc` and `jbgen comments`. The options are the same.
 
 # Use it from code
 Everything that the commands do is also a function. The commands only read the options of the command line, call these functions, and print the result, so the options, defaults and path rules are the same:
@@ -164,7 +164,7 @@ Everything that the commands do is also a function. The commands only read the o
 | `jbgen report` | `runTests()` | `false` when a scenario failed |
 | `jbgen report --json` | `runTestsWithSummary()` | The object that `--json` prints |
 | `jbgen doc` | `genDoc()` | The generated files |
-| `jbgen test` | `genTest()` | The generated files |
+| `jbgen testfile` | `genTest()` | The generated files |
 | `jbgen comments` | `genComments()` | The generated files |
 
 ```ts
@@ -217,7 +217,7 @@ const ret = generator.generateJestFromGherkin(steps, gherkinSource);
 ```
 
 ```bash
-npx jbgen test pathTestsInput=./tests/format.test.ts pathGherkinInput=./docs/features/format.feature # pathOutput=./generatedTest.ts
+npx jbgen testfile pathTestsInput=./tests/format.test.ts pathGherkinInput=./docs/features/format.feature # pathOutput=./generatedTest.ts
 ```
 
 ## 1. Generate Gherkin from DEFINED STEPS

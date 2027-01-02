@@ -27,7 +27,7 @@
     },
     {
       "packageName": "jest-bdd-generator",
-      "comment": "Add the command `jbgen`, short for `jest-bdd-generator`, with the subcommands report, doc, test and comments, such as `npx jbgen report`",
+      "comment": "Add the command `jbgen`, short for `jest-bdd-generator`, with the subcommands report, doc, testfile and comments, such as `npx jbgen report`",
       "type": "minor"
     },
     {

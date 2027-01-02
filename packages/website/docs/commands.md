@@ -7,7 +7,7 @@ title: Commands
 | Command | What it does |
 | --- | --- |
 | `npx jbgen report` | Runs the tests and writes a Cucumber style HTML report |
-| `npx jbgen test` | Generates tests from a feature file |
+| `npx jbgen testfile` | Generates tests from a feature file |
 | `npx jbgen doc` | Generates a feature file from the tests |
 | `npx jbgen comments` | Adds the step comments to the tests |
 
@@ -21,7 +21,7 @@ These still work, but they show a warning because they will be removed in a late
 | Earlier | Now |
 | --- | --- |
 | `gen-report` | `jbgen report` |
-| `gen-test` | `jbgen test` |
+| `gen-test` | `jbgen testfile` |
 | `gen-doc` | `jbgen doc` |
 | `gen-comments` | `jbgen comments` |
 

@@ -18,7 +18,7 @@ Tell your agents how you want to work, in the instructions that they read in you
 ```md title="./AGENTS.md"
 ## Order of work
 1. Describe the behavior in `docs/features`. Wait for a review of the feature files before you go on.
-2. Run `npx jbgen test pathGherkinInput=<feature file>` to create the tests, and write the code of each step under its comment.
+2. Run `npx jbgen testfile pathGherkinInput=<feature file>` to create the tests, and write the code of each step under its comment.
 3. Write the implementation.
 4. Run `npx jbgen report`. It must exit with code 0, without pending steps.
 
@@ -65,7 +65,7 @@ Your tests get the same tree, so you and the agents find the tests of a feature 
 ## 3. Let the agent start from the features
 
 ```bash
-npx jbgen test pathGherkinInput=./docs/features/orders
+npx jbgen testfile pathGherkinInput=./docs/features/orders
 npx jbgen report
 ```
 
@@ -150,7 +150,7 @@ npx jbgen report
 This exits with code 1, because no test has your new example yet. Let the agent update the tests:
 
 ```bash
-npx jbgen test pathGherkinInput=./docs/features/orders/discount.feature pathOutput=./tests/orders/discount.test.ts
+npx jbgen testfile pathGherkinInput=./docs/features/orders/discount.feature pathOutput=./tests/orders/discount.test.ts
 npx jbgen report
 ```
 

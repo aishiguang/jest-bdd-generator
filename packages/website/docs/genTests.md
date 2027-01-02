@@ -34,19 +34,19 @@ const ret = generator.generateJestFromGherkin(steps, gherkinSource);
 ## CLI
 You can also use the CLI to generate tests:
 ```bash
-npx jbgen test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
+npx jbgen testfile pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
 ```
 
 Without `pathTestsInput`, the tests file has the name of the Gherkin file, in the `./tests` folder. If that file doesn't exist yet, it is created with a blank template for each scenario:
 ```bash
-npx jbgen test pathGherkinInput=./docs/features/format.feature
+npx jbgen testfile pathGherkinInput=./docs/features/format.feature
 # >>> ./tests/format.test.ts
 ```
 If it already exists, its steps are reused. It is not overwritten: the result is printed, or saved to `pathOutput`.
 
 A feature can have several tests files, or a folder of them. Their steps are reused too, and only the scenarios that none of them have are generated. If a step is new or renamed in the feature file, but its scenario has a test in one of the other files, that test is not updated. You get a warning with the file and the step instead. Call the command again with that file to add the step:
 ```bash
-npx jbgen test pathGherkinInput=./docs/features/cart.feature pathTestsInput=./tests/cart.unit.test.ts
+npx jbgen testfile pathGherkinInput=./docs/features/cart.feature pathTestsInput=./tests/cart.unit.test.ts
 ```
 See [Organize features and tests](./pathRules.md).
 

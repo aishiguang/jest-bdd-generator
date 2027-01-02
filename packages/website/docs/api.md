@@ -9,7 +9,7 @@ Everything that the commands do is also a function. The commands only read the o
 | --- | --- | --- |
 | `jbgen report` | `runTests()` | `false` when a scenario failed |
 | `jbgen doc` | `genDoc()` | The generated files |
-| `jbgen test` | `genTest()` | The generated files |
+| `jbgen testfile` | `genTest()` | The generated files |
 | `jbgen comments` | `genComments()` | The generated files |
 
 ```ts

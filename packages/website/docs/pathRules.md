@@ -22,7 +22,7 @@ Use a folder at any level to run a part of the tree. The reports and generated f
 ```bash
 npx jbgen report                                           # everything
 npx jbgen report pathFeatureInput=./docs/features/math     # docs/reports/math/tests-report.html
-npx jbgen test pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
+npx jbgen testfile pathGherkinInput=./docs/features/math       # creates the missing files in ./tests/math
 ```
 
 The same rules work [from code](./api.md):

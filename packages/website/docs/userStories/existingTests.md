@@ -180,6 +180,6 @@ npx jbgen report
 
 Your colleagues now read the report in the words that you agreed on. Run the command in your CI too: it exits with code 1 when a scenario fails, or when a step of the feature file has no code.
 
-From here on, you edit the feature file by hand. Don't call `jbgen doc` for it any more, because that writes it again from the tests. When an example changes, change it in the feature file first, and let [`jbgen test`](../genTests.md) update the tests.
+From here on, you edit the feature file by hand. Don't call `jbgen doc` for it any more, because that writes it again from the tests. When an example changes, change it in the feature file first, and let [`jbgen testfile`](../genTests.md) update the tests.
 
 You can stop after any scenario and go on another day. Until then, the feature file has some steps in words and others that are still code.

@@ -95,7 +95,7 @@ describe('Greeting', () => {
 
 - HTML in quotes is still text, so check that you leave out the quotes only for an element.
 - The spaces of an element count: `<b> Ada</b>` and `<b>Ada</b>` are different.
-- For a feature without tests, choose the file name: `npx jbgen test pathTestsInput=./tests/greeting.test.tsx`.
+- For a feature without tests, choose the file name: `npx jbgen testfile pathTestsInput=./tests/greeting.test.tsx`.
 
 ## Divider line under the header
 
@@ -114,8 +114,8 @@ Divider lines are not part of Gherkin, so other tools, such as Cucumber or the p
 
 ## When a cell breaks the rule
 
-- `jbgen test` stops at a cell that is not valid, such as `hello world`, and tells you its line. No file is written. The same happens to a React element when the tests are a `.test.ts` file.
-- `jbgen test` warns about an identifier that your tests don't have. The generated tests fail until you define or import it.
+- `jbgen testfile` stops at a cell that is not valid, such as `hello world`, and tells you its line. No file is written. The same happens to a React element when the tests are a `.test.ts` file.
+- `jbgen testfile` warns about an identifier that your tests don't have. The generated tests fail until you define or import it.
 - `jbgen report` fails a scenario whose cell has no quotes when the tests have the same text as a string, and tells you what to write.
 - `jbgen doc` always writes text with quotes, and identifiers and other expressions without them.
 

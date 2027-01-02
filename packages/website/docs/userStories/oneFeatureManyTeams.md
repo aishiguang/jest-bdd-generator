@@ -165,7 +165,7 @@ node scripts/update-tests.mjs
 npx jbgen report
 ```
 
-Your `test.each()` now has the new rows, and the code that you wrote for the steps is still there. You can also do this [from the command line](../genTests.md), with `jbgen test`.
+Your `test.each()` now has the new rows, and the code that you wrote for the steps is still there. You can also do this [from the command line](../genTests.md), with `jbgen testfile`.
 
 When a row fails in the report, either the table or your code is wrong. Ask the people who wrote the table before you change one of them.
 

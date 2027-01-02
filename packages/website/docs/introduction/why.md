@@ -89,7 +89,7 @@ test.each([
 ```
 
 - **Your tests stay yours.** They import nothing from this package, and run with Jest alone. You can [start with old tests](../userStories/existingTests.md), one at a time.
-- **Each test is complete, and you still don't write a step twice.** When a new scenario has a step that is already in the tests of this feature, [`jbgen test`](../genTests.md) copies its code.
+- **Each test is complete, and you still don't write a step twice.** When a new scenario has a step that is already in the tests of this feature, [`jbgen testfile`](../genTests.md) copies its code.
 - **The values keep their types.** `1235` is a number and `"ceil"` is text, because the [cells of `Examples`](../exampleCells.md) are JavaScript or JSON.
 - **The features and the tests stay in step.** The [report](../genReports.md) fails when an example or a step has no test.
 

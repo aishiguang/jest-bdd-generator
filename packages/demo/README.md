@@ -26,7 +26,7 @@ Automatically generate comments for the test code using predefined steps:
 ## 2. Generate Test Code from Gherkin and Predefined Steps
 Generate test code based on Gherkin documents and the predefined steps:
   ```bash
-  npx jbgen test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
+  npx jbgen testfile pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts
   ```
   - You can also run this using the npm script:
     ```bash
