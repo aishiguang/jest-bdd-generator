@@ -79,11 +79,11 @@ Examples:
     | command              | subcommand | expected                |
     | "jbgen"              | "report"   | "1 scenario (1 passed)" |
     | "jbgen"              | "doc"      | "Feature: math"         |
-    | "jbgen"              | "test"     | "describe("             |
+    | "jbgen"              | "testfile" | "describe("             |
     | "jbgen"              | "comments" | "//@Given a number"     |
     | "jest-bdd-generator" | "report"   | "1 scenario (1 passed)" |
     | "jest-bdd-generator" | "doc"      | "Feature: math"         |
-    | "jest-bdd-generator" | "test"     | "describe("             |
+    | "jest-bdd-generator" | "testfile" | "describe("             |
     | "jest-bdd-generator" | "comments" | "//@Given a number"     |
 
 Scenario: unified CLI entry with an unknown subcommand
@@ -95,6 +95,13 @@ Examples:
     | command              |
     | "jbgen"              |
     | "jest-bdd-generator" |
+
+Scenario: jbgen test is not a subcommand
+    Given a project that uses jest-bdd-generator
+    When running jbgen test with a feature file
+    Then no tests file is written
+    And the output says that test is unknown, and lists testfile
+    And the command should exit with an error code
 
 Scenario: help of the unified CLI entry
     Given a project that uses jest-bdd-generator
@@ -115,7 +122,7 @@ Examples:
     | old            | new              |
     | "gen-report"   | "jbgen report"   |
     | "gen-doc"      | "jbgen doc"      |
-    | "gen-test"     | "jbgen test"     |
+    | "gen-test"     | "jbgen testfile" |
     | "gen-comments" | "jbgen comments" |
 
 Scenario: old command names keep their exit code

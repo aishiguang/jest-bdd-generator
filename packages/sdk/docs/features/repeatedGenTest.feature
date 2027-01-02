@@ -1,8 +1,8 @@
-Feature: Calling jbgen test again on its own output
+Feature: Calling jbgen testfile again on its own output
 
 Scenario Outline: the second call changes nothing
     Given a feature and tests with <case>
-    When calling jbgen test, and again with its output as the tests
+    When calling jbgen testfile, and again with its output as the tests
     Then the output of the first call has <blocks> FOUND blocks
     And the output of the second call is the same as the first
 Examples:
@@ -16,16 +16,16 @@ Examples:
     | "a step that is in the code as an assertion"     | 0      |
 
 Scenario: own changes in the output stay
-    Given the output of jbgen test, with own notes around and inside of a FOUND block, and own code under it
-    When calling jbgen test again
+    Given the output of jbgen testfile, with own notes around and inside of a FOUND block, and own code under it
+    When calling jbgen testfile again
     Then all of them stay, and no FOUND block is added
 
 Scenario: test without step comments
     Given a test that only has own notes and code, and a feature with its scenario
-    When calling jbgen test twice
+    When calling jbgen testfile twice
     Then the notes and the code stay in the test, once
 
 Scenario: step that is written later
-    Given the output of jbgen test, where the FOUND block is replaced by the step and its code
-    When calling jbgen test again
+    Given the output of jbgen testfile, where the FOUND block is replaced by the step and its code
+    When calling jbgen testfile again
     Then no FOUND block is added

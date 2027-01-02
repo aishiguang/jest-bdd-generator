@@ -6,9 +6,9 @@ Scenario: all the samples as one big project
     Then every example has the result of Jest in the report
     And only the known exceptions are different
 
-Scenario: the big project after jbgen test
+Scenario: the big project after jbgen testfile
     Given the features and tests of the SDK, the demo and the samples in one project
-    When calling jbgen test for all of them, and replacing the tests by its output
+    When calling jbgen testfile for all of them, and replacing the tests by its output
     Then no test is lost
     And calling it again changes nothing
     And every example still has the result of Jest in the report
@@ -54,7 +54,7 @@ Examples:
 
 Scenario Outline: step in a block of code
     Given a test that has its last step in <block>
-    When calling jbgen report and jbgen test
+    When calling jbgen report and jbgen testfile
     Then the scenario is reported as passed
     And the generated tests are the same and still pass
 Examples:

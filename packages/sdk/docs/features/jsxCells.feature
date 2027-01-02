@@ -5,7 +5,7 @@ Feature: React elements in Examples
 
 Scenario Outline: elements in the examples
     Given a .test.tsx file, and a feature file with the cell <cell>
-    When calling jbgen test
+    When calling jbgen testfile
     Then the generated tests have this element, and are valid
     And jbgen report runs them with this element
 Examples:
@@ -20,7 +20,7 @@ Examples:
 
 Scenario Outline: the tests are not a .test.tsx file
     Given a .test.ts file, and a feature file with the cell <cell>
-    When calling jbgen test
+    When calling jbgen testfile
     Then the message has the position and the text of the cell, and names .test.tsx
     And the command should exit with an error code
 Examples:
@@ -30,7 +30,7 @@ Examples:
 
 Scenario Outline: cells that are not valid in a .test.tsx file
     Given a .test.tsx file, and a feature file with the cell <cell>
-    When calling jbgen test
+    When calling jbgen testfile
     Then the message has the position and the text of the cell
     And the command should exit with an error code
 Examples:
@@ -43,19 +43,19 @@ Examples:
 
 Scenario: no tests yet
     Given a feature file with an element, and no tests file
-    When calling jbgen test with pathTestsInput=./tests/page.test.tsx
+    When calling jbgen testfile with pathTestsInput=./tests/page.test.tsx
     Then this file is created with the element
 
 Scenario: from the tests to the feature file and back
     Given a .test.tsx file with long elements on several lines, where only the last example fails
     When calling jbgen doc, and jbgen report with its feature file
     Then only the last example is reported as failed
-    When calling jbgen test with the same feature file
+    When calling jbgen testfile with the same feature file
     Then the tests are not changed
 
 Scenario Outline: the same element in another format
     Given a feature file with the cell <cell>, and tests with the element <code>
-    When calling jbgen report and jbgen test
+    When calling jbgen report and jbgen testfile
     Then the scenario is reported as passed
     And the tests are not changed
 Examples:

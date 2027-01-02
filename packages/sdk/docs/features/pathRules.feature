@@ -166,7 +166,7 @@ Scenario: React tests keep their ending
     And its JSX is still valid
 Examples:
     | command          | file              |
-    | "jbgen test"     | "button.test.tsx" |
+    | "jbgen testfile"     | "button.test.tsx" |
     | "jbgen comments" | "button.test.tsx" |
 
 Scenario: gen-test reuses the steps of all the tests files

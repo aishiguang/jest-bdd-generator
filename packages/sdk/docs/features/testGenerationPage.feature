@@ -9,13 +9,13 @@ Scenario Outline: the same result as the commands
     Then the code and the messages are the ones of jbgen <command>
 Examples:
     | button                | command    |
-    | "Generate test code"  | "test"     |
+    | "Generate test code"  | "testfile" |
     | "Generate Gherkin"    | "doc"      |
     | "Generate comments"   | "comments" |
 
 Scenario Outline: the same result for unusual input
     Given <input>
-    When generating the tests on the page and with jbgen test
+    When generating the tests on the page and with jbgen testfile
     Then both have the same code and the same messages
 Examples:
     | input                                          |
