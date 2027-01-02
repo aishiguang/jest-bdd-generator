@@ -340,4 +340,102 @@ runTestsWithSummary().then(async (summary) => {
     },
     TIMEOUT
   );
+
+  test(
+    '--help shows --json',
+    async () => {
+      //@When calling jbgen report --help
+      const { status, stdout } = runNode(path.join(SDK_ROOT, 'bin/jbgen.js'), 'report', '--help');
+
+      //@Then the help has --json and what it prints
+      expect(status).toBe(0);
+      expect(stdout).toMatch(/\[--json\]/);
+      expect(stdout).toMatch(/--json +Print one JSON object/);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'a feature file in a subfolder',
+    async () => {
+      //@Given the feature file docs/features/math/round.feature, whose scenario fails
+      write('docs/features/math/round.feature', FEATURE);
+      write('tests/math/round.test.ts', getTests(3));
+
+      //@When calling jbgen report --json with that feature file
+      const { json } = runJson('report', 'pathFeatureInput=./docs/features/math/round.feature');
+
+      //@Then the failure has the path docs/features/math/round.feature
+      expect(json.failures).toEqual([
+        expect.objectContaining({
+          feature: 'docs/features/math/round.feature',
+          code: expect.objectContaining({ file: 'tests/math/round.test.ts' })
+        })
+      ]);
+
+      //@And the report is docs/reports/math/round-report.html
+      expect(json.reports).toEqual(['docs/reports/math/round-report.html']);
+      expect(fs.existsSync(path.join(cwd, json.reports[0]))).toBe(true);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'a step of the Background fails',
+    async () => {
+      //@Given a feature whose Background has a step that fails in Jest
+      write(
+        'docs/features/math.feature',
+        `Feature: math\n\nBackground:\n  Given a number 1\n\nScenario: add\n  Then the sum is 2\n`
+      );
+      write(
+        'tests/math.test.ts',
+        `import { describe, test, expect } from '@jest/globals';\n\ndescribe('math', () => {\n  test('add', () => {\n    //@Given a number 1\n    expect(1).toBe(0);\n\n    //@Then the sum is 2\n    expect(1 + 1).toBe(2);\n  });\n});\n`
+      );
+
+      //@When calling jbgen report --json
+      const { json } = runJson('report');
+
+      //@Then the failing step has the line of the Background
+      expect(json.failures).toEqual([
+        expect.objectContaining({
+          line: 6,
+          step: { text: 'Given a number 1', line: 4 },
+          expected: '0',
+          received: '1',
+          code: { file: 'tests/math.test.ts', line: 5 }
+        })
+      ]);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'a test fails outside of its steps',
+    async () => {
+      //@Given a test whose beforeEach() throws an error
+      write('docs/features/math.feature', FEATURE);
+      write(
+        'tests/math.test.ts',
+        getTests()
+          .replace('describe, test, expect', 'beforeEach, describe, test, expect')
+          .replace(
+            "describe('math', () => {\n",
+            "describe('math', () => {\n  beforeEach(() => {\n    throw new Error('the database is down');\n  });\n\n"
+          )
+      );
+
+      //@When calling jbgen report --json
+      const { status, json } = runJson('report');
+
+      //@Then the failure has the status "failed" and the error of the hook in its message
+      expect(json.scenarios).toMatchObject({ total: 2, failed: 2 });
+      json.failures.forEach((failure: { status: string; message: string }) => {
+        expect(failure.status).toBe('failed');
+        expect(failure.message).toContain('the database is down');
+      });
+      expect(status).toBe(1);
+    },
+    TIMEOUT
+  );
 });

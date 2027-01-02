@@ -90,6 +90,24 @@ describe('update to 1.x', () => {
       .map(({ status }) => status);
   }
 
+  test('Node.js 20 or later', () => {
+    //@Given the package.json of jest-bdd-generator
+    const { engines } = packageJson;
+    // The semver of npm, which reads the engines when a project installs the package.
+    const npmRoot = child_process.execSync('npm root -g').toString().trim();
+    const semver = require(path.join(npmRoot, 'npm/node_modules/semver'));
+
+    //@Then its engines accept Node.js 20, 22, and 24 and later
+    ['20.0.0', '20.19.0', '22.12.0', '24.0.0', '26.1.0'].forEach((version) =>
+      expect([version, semver.satisfies(version, engines.node)]).toEqual([version, true])
+    );
+
+    //@And they do not accept Node.js 18 or 21
+    ['18.20.3', '21.7.0'].forEach((version) =>
+      expect([version, semver.satisfies(version, engines.node)]).toEqual([version, false])
+    );
+  });
+
   test(
     'npm audit',
     async () => {

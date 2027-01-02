@@ -161,6 +161,17 @@ describe('test names that point to the feature file', () => {
       expect(feature).toMatch(/Scenario Outline: add <a>\n/);
       expect(feature).not.toContain('.feature:');
 
+      //@When calling jbgen comments
+      const comments = jbgen(
+        'comments',
+        'pathTestsInput=./tests/math.test.ts',
+        'pathOutput=./commented.test.ts'
+      );
+      expect(comments).toMatchObject({ status: 0 });
+
+      //@Then the titles of the tests stay the same
+      expect(getTitles(read('commented.test.ts'))).toEqual(getTitles(code));
+
       //@When calling jbgen test again
       genTest();
 
@@ -260,6 +271,109 @@ describe('math', () => {
       //@Then the title of the new test is the name of the scenario
       expect(status).toBe(0);
       expect(getTitles(output)).toEqual(['add']);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'a test.todo() of version 0.3.1 keeps its title',
+    async () => {
+      //@Given a tests file with test.todo("add") for the scenario "add"
+      write('docs/features/math.feature', FEATURE);
+      write(
+        'tests/math.test.ts',
+        `import { describe, test } from '@jest/globals';\n\ndescribe('math', () => {\n  test.todo('add');\n});\n`
+      );
+
+      //@When calling jbgen test
+      const code = genTest();
+
+      //@Then the test gets the code of its steps
+      expect(code).toContain('//@Given a number 1');
+      expect(code).not.toContain('test.todo');
+
+      //@And its title is still "add"
+      expect(getTitles(code)).toEqual(['add']);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'a scenario in a Rule',
+    async () => {
+      //@Given a feature file with the scenario "add" on line 6, inside a Rule
+      write(
+        'docs/features/math.feature',
+        `Feature: math\n\nRule: sums\n  Only whole numbers.\n\n  Scenario: add\n    Given a number 1\n`
+      );
+
+      //@When calling jbgen test
+      const code = genTest();
+
+      //@Then the title of the new test is "add (docs/features/math.feature:6)"
+      expect(getTitles(code)).toEqual(['add (docs/features/math.feature:6)']);
+    },
+    TIMEOUT
+  );
+
+  test(
+    'tests that use it()',
+    async () => {
+      //@Given a tests file that only imports it()
+      write(
+        'tests/math.test.ts',
+        `import { describe, it, expect } from '@jest/globals';\n\ndescribe('math', () => {\n  it('add', () => {\n    //@Given a number 1\n    const input = 1;\n\n    //@Then the sum is 2\n    expect(input + 1).toBe(2);\n  });\n});\n`
+      );
+
+      //@When calling jbgen test with a new scenario
+      write('docs/features/math.feature', `${FEATURE}\nScenario: subtract\n  Given a number 1\n`);
+      const code = genTest();
+
+      //@Then the new test is an it() with the feature file and the line in its title
+      expect(code).toContain('it("subtract (docs/features/math.feature:7)"');
+      expect(getTitles(code)).toEqual(['add', 'subtract (docs/features/math.feature:7)']);
+    },
+    TIMEOUT
+  );
+
+  test.each([
+    {
+      place: 'the name of a scenario',
+      file: 'docs/features/math.feature',
+      name: 'add (fast)',
+      title: 'add (fast) (docs/features/math.feature:3)'
+    },
+    {
+      place: 'the name of a folder',
+      file: 'docs/features/v2 (beta)/math.feature',
+      name: 'add',
+      title: 'add (docs/features/v2 (beta)/math.feature:3)'
+    }
+  ])(
+    'brackets in <place>',
+    async ({ file, name, title }) => {
+      //@Given a feature file <file> with the scenario <name>
+      write(file, FEATURE.replace('Scenario: add', `Scenario: ${name}`));
+      const testsFile = file.replace('docs/features', 'tests').replace(/\.feature$/, '.test.ts');
+
+      //@When calling jbgen test
+      const result = jbgen('test', `pathGherkinInput=./${file}`, `pathOutput=./${testsFile}`);
+      expect(result).toMatchObject({ status: 0 });
+      const code = read(testsFile);
+
+      //@Then the title of the new test is <title>
+      expect(getTitles(code)).toEqual([title]);
+
+      //@And jbgen report has a passed result for the scenario
+      write(testsFile, implement(code));
+      const report = jbgen('report');
+      expect(report.output).toContain('1 scenario (1 passed)');
+      expect(report.status).toBe(0);
+
+      //@And jbgen doc names the scenario <name>
+      const doc = jbgen('doc', `pathTestsInput=./${testsFile}`, 'pathOutput=./generated.feature');
+      expect(doc).toMatchObject({ status: 0 });
+      expect(read('generated.feature')).toContain(`Scenario: ${name}\n`);
     },
     TIMEOUT
   );
