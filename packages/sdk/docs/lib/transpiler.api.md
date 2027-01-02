@@ -12,8 +12,17 @@ export const customTransformerFactory: (searchSchema: ISearchCallSchema, self: T
 // @public
 export type ExampleStep = {
     key: 'Examples' | 'Scenario';
-    examples: Array<Record<string, string | number>>;
+    examples: Array<Record<string, ExampleValue>>;
 } & IStep;
+
+// @public
+export type ExampleValue = string | number | boolean | null;
+
+// @public
+export function getSyntaxErrors(source: string, fileName: string): string[];
+
+// @public
+export function getTitle(node: ts.Expression): string;
 
 // @public (undocumented)
 export type IArgumentsSearchContext = {
@@ -40,9 +49,12 @@ export type ISearchExpressionSchema = {
 // @public
 export type IStep = {
     stepParams?: string[];
+    isPending?: boolean;
     key: IStepKey;
+    conjunction?: 'And' | 'But' | '*';
     value: string;
-    examples?: Array<Record<string, string | number>>;
+    examples?: Array<Record<string, ExampleValue>>;
+    codeColumns?: string[][];
     sanitizedTitle?: string;
     pos: {
         start: {
@@ -104,6 +116,7 @@ export class Transpile {
     // (undocumented)
     sourceFile?: ts.SourceFile;
     get steps(): Step[];
+    get syntaxErrors(): string[];
     transpile(input: string, options?: ts.TranspileOptions): ts.TranspileOutput;
     // (undocumented)
     get uniqueSteps(): Step[];

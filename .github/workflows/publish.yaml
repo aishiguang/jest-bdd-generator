@@ -1,28 +1,130 @@
+# Publishes jest-bdd-generator to npm after a merge to main, when a Rush change note asks for a release.
+#
+# npm lets this workflow in through "trusted publishing", so there is no npm token to keep or renew:
+# https://docs.npmjs.com/trusted-publishers
+# The npm package settings name this file. If you rename it, update them too.
+#
+# If a run fails after the version bump, use "Re-run failed jobs" or start the workflow again. It
+# publishes the version that is already on main. See "Releasing" in README.md.
 name: Publish NPM Packages
-on: workflow_dispatch
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two releases at once would both try to bump the version.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
+  pack:
+    name: Bump the version and pack
+    if: github.repository == 'tiktok/jest-bdd-generator' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+      version: ${{ steps.release.outputs.version }}
+      commit: ${{ steps.release.outputs.commit }}
+    steps:
+      # Take the tip of main, not the commit that started this run: an earlier run may have bumped it.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.BOT_ACCESS_TOKEN }}
+      # Rush only supports the Node.js versions listed in rush.json.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Configure Git
+        run: |
+          git config --local user.name tiktokbot
+          git config --local user.email tiktokbot@users.noreply.github.com
+      - name: Install dependencies
+        run: node common/scripts/install-run-rush.js install --to jest-bdd-generator
+      # Main must not get a new version that does not build.
+      - name: Build
+        run: node common/scripts/install-run-rush.js build --verbose --to jest-bdd-generator
+      # Pushes to main, but only if there is a change note. Rush adds [skip ci] to its commits.
+      - name: Rush version
+        run: node common/scripts/install-run-rush.js version --bump --version-policy none --target-branch main
+      # Compare with npm instead of looking for change notes, so that a version whose upload failed is
+      # published by the next run.
+      - name: Check whether npm has this version
+        id: release
+        run: |
+          version=$(node -p "require('./packages/sdk/package.json').version")
+          published=$(npm view jest-bdd-generator versions --json)
+          if grep -qF "\"$version\"" <<< "$published"; then
+            echo "jest-bdd-generator $version is already on npm. Nothing to publish."
+            publish=false
+          else
+            echo "jest-bdd-generator $version is not on npm yet."
+            publish=true
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # The bump may have pulled in newer commits from main, so install and build once more.
+      - name: Build the released commit
+        if: steps.release.outputs.publish == 'true'
+        run: |
+          node common/scripts/install-run-rush.js install --to jest-bdd-generator
+          node common/scripts/install-run-rush.js build --verbose --to jest-bdd-generator
+      # With --pack, Rush writes a tarball and does not contact npm.
+      - name: Rush pack
+        if: steps.release.outputs.publish == 'true'
+        run: node common/scripts/install-run-rush.js publish --publish --pack --include-all
+      - uses: actions/upload-artifact@v7
+        if: steps.release.outputs.publish == 'true'
+        with:
+          name: npm-package
+          path: common/temp/artifacts/packages/*.tgz
+          if-no-files-found: error
+
+  # A job of its own, so that no build script or dependency can reach the npm login.
   publish:
-    if: github.repository == 'tiktok/jest-bdd-generator'
+    name: Publish to npm
+    needs: pack
+    if: needs.pack.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+          path: package
+      # Trusted publishing needs Node.js 22.14 and npm 11.5.1 or newer. Node.js 24 brings both.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: npm publish
+        run: npm publish ./package/jest-bdd-generator-${{ needs.pack.outputs.version }}.tgz
+
+  tag:
+    name: Tag the release
+    needs: [pack, publish]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          ref: ${{ needs.pack.outputs.commit }}
           token: ${{ secrets.BOT_ACCESS_TOKEN }}
-      - uses: actions/setup-node@v3
-        with:
-          node-version: 18
-      - name: git config email
-        run: git config --local user.email tiktokbot@users.noreply.github.com
-      - name: git config name
-        run: git config --local user.name tiktokbot
-      - name: Install dependencies
-        run: node common/scripts/install-run-rush.js install
-      - name: Build
-        run: node common/scripts/install-run-rush.js build --verbose
-      - name: 'Rush version'
-        run: node common/scripts/install-run-rush.js version --bump --version-policy none --target-branch ${{ github.ref_name }}
-      - name: Rush publish
-        run: node common/scripts/install-run-rush.js publish --apply --publish --include-all --target-branch ${{ github.ref_name }}
+      - name: Push the tag
         env:
-          NPM_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          git config --local user.name tiktokbot
+          git config --local user.email tiktokbot@users.noreply.github.com
+          git tag -a "jest-bdd-generator_v$VERSION" -m "jest-bdd-generator v$VERSION"
+          git push origin "jest-bdd-generator_v$VERSION"

@@ -98,7 +98,7 @@ const defaultRows: Partial<IColumnHead & { note: string }>[] = [
   '0.1000',
   '0.10000'
 ].map((n) => ({ num: n }));
-const dataPreset: Promise<{
+type IPluralRules = {
   supplemental: {
     version: {};
     'plurals-type-cardinal': {
@@ -107,13 +107,54 @@ const dataPreset: Promise<{
       };
     };
   };
-}> = fetch('https://raw.githubusercontent.com/unicode-cldr/cldr-core/master/supplemental/plurals.json').then(
-  (res) => res.json()
-);
+};
 
-async function execute(options: Partial<IColumnHead>): Promise<React.ReactNode> {
-  const data = await dataPreset;
+const PLURALS_URL =
+  'https://raw.githubusercontent.com/unicode-cldr/cldr-core/master/supplemental/plurals.json';
+const DOWNLOAD_TIMEOUT_SECONDS = 15;
 
+const ALERT_STYLE: React.CSSProperties = {
+  padding: '1em',
+  border: 'solid 1px #fe2c55',
+  borderRadius: '0.4em',
+  background: '#fff0f3',
+  color: '#000'
+};
+
+/**
+ * Downloads the latest rules. Call it in the browser only: the website build renders this demo too,
+ * and it must not depend on the network.
+ */
+async function downloadRules(): Promise<IPluralRules> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_SECONDS * 1000);
+  try {
+    const res = await fetch(PLURALS_URL, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`the server answered with status ${res.status}`);
+    }
+    const text = await res.text();
+    let data: IPluralRules | undefined;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // Reported below, like any other content that is not the rules.
+    }
+    if (!data?.supplemental?.['plurals-type-cardinal']) {
+      throw new Error('the file is not the expected JSON');
+    }
+    return data;
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error(`no answer after ${DOWNLOAD_TIMEOUT_SECONDS} seconds`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function execute(data: IPluralRules, options: Partial<IColumnHead>): Promise<React.ReactNode> {
   if (!options.keys) {
     return 'key invalid';
   }
@@ -151,29 +192,68 @@ async function execute(options: Partial<IColumnHead>): Promise<React.ReactNode> 
 }
 
 export function TestOraclePluralRule(): React.ReactElement<any, any> {
-  const [source, setSource] = React.useState<Awaited<typeof dataPreset>>();
-  void dataPreset.then((data) => {
-    setSource(data);
-  });
+  const [source, setSource] = React.useState<IPluralRules>();
+  const [failure, setFailure] = React.useState<string>();
+  const [attempt, setAttempt] = React.useState(0);
 
-  if (source) {
-    const keys: ILocaleKey[] = Object.keys(source.supplemental['plurals-type-cardinal']);
-    const defaultCols: Partial<IColumnHead>[] = keys.map((keys) => ({ keys }));
-
-    const colSelections = {
-      keys,
-      num: ''
-    };
-
-    return (
-      <TestOracle
-        colSelections={colSelections}
-        defaultCols={defaultCols}
-        defaultRows={defaultRows}
-        execute={execute}
-      />
+  // Effects run in the browser only, so the website build doesn't download anything.
+  React.useEffect(() => {
+    let closed = false;
+    setFailure(undefined);
+    downloadRules().then(
+      (data) => {
+        if (!closed) {
+          setSource(data);
+        }
+      },
+      (err) => {
+        if (!closed) {
+          setFailure(err instanceof Error ? err.message : String(err));
+        }
+      }
     );
-  } else {
-    return <h1>https://raw.githubusercontent.com/unicode-cldr/cldr-core/master/supplemental/plurals.json</h1>;
+    return () => {
+      closed = true;
+    };
+  }, [attempt]);
+
+  if (failure !== undefined) {
+    return (
+      <div role="alert" style={ALERT_STYLE}>
+        <p>
+          <strong>The plural rules could not be downloaded, so this demo can&apos;t start.</strong>
+        </p>
+        <p>
+          Reason: {failure}. The demo needs{' '}
+          <a href={PLURALS_URL} target="_blank" rel="noreferrer">
+            plurals.json
+          </a>{' '}
+          from GitHub. Check that your network can open it, then try again.
+        </p>
+        <button type="button" onClick={() => setAttempt(attempt + 1)}>
+          Try again
+        </button>
+      </div>
+    );
   }
+  if (!source) {
+    return <p role="status">Downloading the plural rules from Unicode CLDR…</p>;
+  }
+
+  const keys: ILocaleKey[] = Object.keys(source.supplemental['plurals-type-cardinal']);
+  const defaultCols: Partial<IColumnHead>[] = keys.map((keys) => ({ keys }));
+
+  const colSelections = {
+    keys,
+    num: ''
+  };
+
+  return (
+    <TestOracle
+      colSelections={colSelections}
+      defaultCols={defaultCols}
+      defaultRows={defaultRows}
+      execute={(options: Partial<IColumnHead>) => execute(source, options)}
+    />
+  );
 }

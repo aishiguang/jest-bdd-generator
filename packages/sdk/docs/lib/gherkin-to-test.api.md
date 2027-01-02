@@ -10,15 +10,21 @@ import * as ts from 'typescript';
 // @public
 export type ExampleStep = {
     key: 'Examples' | 'Scenario';
-    examples: Array<Record<string, string | number>>;
+    examples: Array<Record<string, ExampleValue>>;
 } & IStep;
+
+// @public
+export type ExampleValue = string | number | boolean | null;
 
 // @public
 export type IStep = {
     stepParams?: string[];
+    isPending?: boolean;
     key: IStepKey;
+    conjunction?: 'And' | 'But' | '*';
     value: string;
-    examples?: Array<Record<string, string | number>>;
+    examples?: Array<Record<string, ExampleValue>>;
+    codeColumns?: string[][];
     sanitizedTitle?: string;
     pos: {
         start: {
@@ -57,13 +63,14 @@ export type Step = ExampleStep | IStep;
 // @public (undocumented)
 export class TestGeneratorFromSource {
     compileGherkinFromSource(gherkinDoc: string): GherkinDocument;
-    compileKnownStepsFromSource(source: string): JestToGherkin['output'];
+    compileKnownStepsFromSource(source: string, fileName?: string): JestToGherkin['output'];
     // @deprecated (undocumented)
     generateGherkinFromSource(steps: Step[], gherkinSource: string): string | undefined;
-    generateJestFromGherkin(steps: Step[], gherkinSource: string): string | undefined;
+    generateJestFromGherkin(steps: Step[], gherkinSource: string, stepsOfOtherFiles?: Step[]): string | undefined;
     source: string;
     // Warning: (ae-forgotten-export) The symbol "JestToGherkin" needs to be exported by the entry point TestGeneratorFromSource.d.ts
     transpiler?: JestToGherkin;
+    unknownIdentifiers: string[];
 }
 
 // (No @packageDocumentation comment for this package)

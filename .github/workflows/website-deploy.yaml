@@ -30,7 +30,7 @@ jobs:
           git config --global credential.helper '!f() { echo "protocol=https\nhost=github.com" ; echo "username=oauth_token" ; echo "password=${GITHUB_TOKEN}" ; }; f'
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
       - name: Rush Install(Website)
         run: node common/scripts/install-run-rush.js install --to website
       - name: Rush build(Website)

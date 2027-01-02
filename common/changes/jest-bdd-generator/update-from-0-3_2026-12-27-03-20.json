@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The README lists what to check when updating from 0.3",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

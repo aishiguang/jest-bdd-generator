@@ -5,6 +5,7 @@ import { TestOracleF16Round } from './f16round';
 import { BrowserRouter, useRoutes, type RouteObject } from 'react-router-dom';
 import { TestGeneration } from 'jest-bdd-generator/UI/TestGeneration';
 import { TestStory } from 'jest-bdd-generator/UI/TestStory';
+import { formatTests } from './formatTests';
 import styled from 'styled-components';
 
 const Wrapper = styled('div')`
@@ -46,16 +47,20 @@ const Demo: React.FC<{
   return <Child featureSource={featSource} testsSource={testSource} />;
 };
 
+const FormattedTestGeneration: React.FC<{ featureSource: string; testsSource: string }> = (props) => (
+  <TestGeneration {...props} format={formatTests} />
+);
+
 const routes: RouteObject[] = [
   {
     path: '/test-generation',
-    element: <Demo Child={TestGeneration} />
+    element: <Demo Child={FormattedTestGeneration} />
   },
   {
     path: '/test-generation/no-implementation',
     element: (
       <Demo
-        Child={TestGeneration}
+        Child={FormattedTestGeneration}
         feature="/docs/features/successfulMathRound.feature"
         testing="/tests/noImplement.test.ts"
       />
@@ -65,7 +70,7 @@ const routes: RouteObject[] = [
     path: '/test-generation/no-comments',
     element: (
       <Demo
-        Child={TestGeneration}
+        Child={FormattedTestGeneration}
         feature="/docs/features/successfulMathRound.feature"
         testing="/tests/noComment.test.ts"
       />

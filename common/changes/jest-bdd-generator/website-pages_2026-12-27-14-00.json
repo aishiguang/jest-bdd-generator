@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "tests for the start pages of the website",
+      "type": "none"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

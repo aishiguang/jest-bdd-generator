@@ -1,0 +1,25 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report runs the tests of packages with `\"type\": \"module\"`",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report no longer calls a step ambiguous when the text of an example is the same as a part of another step, and is faster in large projects",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "A step comment at the end of a test, with no code after it, is a step in all commands. A test with step comments and no code at all is pending",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test does not repeat the code of an `if` block after the block",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

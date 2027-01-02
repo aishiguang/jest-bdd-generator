@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "`runTests` can be called several times in one process",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

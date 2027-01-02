@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Cells of Examples can be React elements, such as <b>one</b>, when the tests are a .test.tsx file",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

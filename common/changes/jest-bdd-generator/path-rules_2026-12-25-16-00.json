@@ -1,0 +1,30 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Features and tests find each other by their path in ./docs/features and ./tests, and any file can be replaced by a series of files or a folder: math.feature uses math.test.ts, math.round.test.ts and all the tests in tests/math. Folders are read with their subfolders. gen-report no longer uses a tests file that only has the name of the feature somewhere in its own, such as formatMath.test.ts for math.feature, when only that feature is reported",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Outputs and reports keep the subfolders of their input: docs/features/math/round.feature is reported in docs/reports/math/round-report.html",
+      "type": "major"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "All commands support *.test.tsx files",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test reuses the steps of all the tests files of a feature, and only generates the scenarios that none of them have",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-report runs all the tests files in one Jest instead of one for each file, and no longer mixes up the steps of different tests files",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

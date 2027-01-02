@@ -1,162 +1,178 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
-import { TestGeneratorFromSource } from '../gherkin-to-test/TestGeneratorFromSource';
+import { Editor } from '@monaco-editor/react';
+import {
+  FEATURE_NAME,
+  Format,
+  genCommentsFromSource,
+  genDocFromSource,
+  genTestFromSource,
+  getStepsFromSource,
+  IGeneratedSource,
+  TESTS_NAME
+} from '../api/from-source';
 
-import { Editor, OnMount } from '@monaco-editor/react';
-import { Step } from '../types';
-
-type IRefEditor = Parameters<OnMount>[0];
-
-const LineWrapper = styled('div')`
+// The fixed ids give a server and a browser the same class names. Otherwise the page has no styles at first.
+const LineWrapper = styled('div').withConfig({ componentId: 'jbgen-generation-LineWrapper' })`
   display: flex;
   > * {
     flex: 1 1 auto;
   }
 `;
-const ColumnWrapper = styled('div')`
+const ColumnWrapper = styled('div').withConfig({ componentId: 'jbgen-generation-ColumnWrapper' })`
   display: flex;
   flex-direction: column;
 `;
 
+const Messages = styled('ul').withConfig({ componentId: 'jbgen-generation-Messages' })`
+  margin: 1em 0;
+  padding: 1em 1em 1em 2em;
+  border: solid 1px #b3261e;
+  border-radius: 0.4em;
+  background: #fff0f3;
+  color: #410e0b;
+  white-space: pre-wrap;
+`;
+
 const SourceCodeEditor: React.FC<{
-  updateHandler: React.Dispatch<React.SetStateAction<string>>;
-  type?: 'typescript' | 'markdown';
-  value?: string;
+  updateHandler: (value: string) => void;
+  type: 'typescript' | 'markdown';
+  value: string;
 }> = ({ updateHandler, type, value }) => {
-  const [inJestSource, setEditor] = useState<any>(); // useRef<HTMLTextAreaElement>(null);
-  const fileJestSource = useRef<HTMLInputElement>(null);
-
   const handleFile: React.ChangeEventHandler<HTMLInputElement> = (evt) => {
-    if (!evt.target.files) {
-      return;
+    const file = evt.target.files?.[0];
+    if (file) {
+      void file.text().then(updateHandler);
     }
-
-    const file = evt.target.files[0];
-    void file.text().then((val) => {
-      updateHandler(val);
-      if (inJestSource) {
-        inJestSource.setValue(val);
-      }
-    });
   };
   return (
     <ColumnWrapper>
-      <input ref={fileJestSource} onChange={handleFile} type="file" />
-      <Editor
-        value={value}
-        height="40vh"
-        language={type ?? 'typescript'}
-        onMount={(editor) => setEditor(editor)}
-        onChange={(v) => updateHandler(v ?? '')}
+      <input
+        // Otherwise the browser ignores a file that is chosen again after it has changed on the disk.
+        onClick={(evt) => {
+          evt.currentTarget.value = '';
+        }}
+        onChange={handleFile}
+        type="file"
       />
+      <Editor value={value} height="40vh" language={type} onChange={(v) => updateHandler(v ?? '')} />
     </ColumnWrapper>
   );
 };
 
-const getUniqueStep = (steps: Step[]): string => {
-  const uniqueSteps = steps.filter(
-    (s, i) => steps.findIndex((f) => f.key === s.key && f.value === s.value) === i
-  );
-  return uniqueSteps
-    .map((s) => {
-      if (s.sourceCode) {
-        const head = ''; //`\n`;// imports [${s.sourceCode.imports}]\n// exports [${s.sourceCode.exports}]
-        const tail = ''; //`\n`;
-        const body = s.sourceCode.statements
-          ?.map(
-            (statement) => statement.getFullText() //.replace(/\n\s+/g, '\n')
-          )
-          .join('');
-        return `${head}${body}${tail}`;
-      } else {
-        return '';
-      }
-    })
-    .join('');
-};
+/** The same messages as the ones of the commands. */
+function getMessages({ warnings, reason }: IGeneratedSource): string[] {
+  return [
+    ...warnings.map((warning) => `Warning: ${warning}`),
+    ...(reason ? [`Nothing to generate: ${reason}`] : [])
+  ];
+}
 
+/**
+ * A web interface of the SDK. It gives the same code and messages as the `jbgen` commands.
+ *
+ * `format` formats the generated tests, such as with Prettier. This file must not import Prettier itself: it was not
+ * needed in 0.3, and some websites can't compile it.
+ */
 export const TestGeneration: React.FC<{
   testsSource?: string;
   featureSource?: string;
-}> = ({ testsSource = '', featureSource = '' }) => {
-  const [editor, setEditor] = useState<IRefEditor>(); // useRef<HTMLTextAreaElement>(null);
-  const [type, setType] = useState<string>('typescript'); // useRef<HTMLTextAreaElement>(null);
+  format?: Format;
+}> = ({ testsSource = '', featureSource = '', format }) => {
+  const [jestSource, setJestSource] = useState(testsSource);
+  const [gherkinSource, setGherkinSource] = useState(featureSource);
+  const [output, setOutput] = useState('');
+  const [type, setType] = useState<'typescript' | 'markdown'>('typescript');
+  const [messages, setMessages] = useState<string[]>([]);
+  const [isBusy, setIsBusy] = useState(false);
+  // Formatting takes some time, and only the result of the last click counts.
+  const lastRun = useRef(0);
 
-  const [gherkinSource, setGherkinSource] = useState<string>(testsSource);
-  const [jestSource, setJestSource] = useState<string>(featureSource);
+  useEffect(() => setJestSource(testsSource), [testsSource]);
+  useEffect(() => setGherkinSource(featureSource), [featureSource]);
+  useEffect(
+    () => () => {
+      lastRun.current = -1;
+    },
+    []
+  );
 
-  const genComment = (): void => {
-    if (editor) {
-      const transpiler = new JestToGherkin();
-      transpiler.transpile(jestSource, { fileName: 'a.test.ts' });
-      const ret = transpiler.generateComments();
-      setType('typescript');
-      editor.setValue(ret);
+  const show = async (
+    language: typeof type,
+    inputName: string,
+    generate: () => IGeneratedSource | Promise<IGeneratedSource>
+  ): Promise<void> => {
+    const run = ++lastRun.current;
+    setIsBusy(true);
+    let content = '';
+    let newMessages: string[];
+    try {
+      const result = await generate();
+      content = result.content ?? '';
+      newMessages = getMessages(result);
+    } catch (error) {
+      // The last result is removed, so that nobody takes it for the new one.
+      newMessages = [`Error: ${inputName}: ${error instanceof Error ? error.message : String(error)}`];
+    }
+    if (run === lastRun.current) {
+      setType(language);
+      setOutput(content);
+      setMessages(newMessages);
+      setIsBusy(false);
     }
   };
 
-  const genUniqueStep = (): void => {
-    if (editor) {
-      const transpiler = new JestToGherkin();
-      transpiler.transpile(jestSource, { fileName: 'a.test.ts' });
-      setType('typescript');
-      editor.setValue(getUniqueStep(transpiler.output));
-    }
-  };
-
-  const genJest = (): void => {
-    if (editor) {
-      const generator = new TestGeneratorFromSource();
-      const steps = generator.compileKnownStepsFromSource(jestSource);
-      const ret = generator.generateGherkinFromSource(steps, gherkinSource) ?? '';
-      setType('typescript');
-      editor.setValue(ret);
-    }
-  };
-
-  const genGherkin = (): void => {
-    if (editor) {
-      const transpilor = new JestToGherkin();
-
-      const ret = transpilor.transpile(jestSource, { fileName: 'a.test.ts' }).outputText;
-      setType('markdown');
-      editor.setValue(ret);
-    }
-  };
-
-  React.useEffect(() => {
-    if (featureSource) {
-      setGherkinSource(featureSource);
-    }
-    if (testsSource) {
-      setJestSource(testsSource);
-    }
-  }, [testsSource, featureSource]);
   return (
     <>
       <LineWrapper>
-        <SourceCodeEditor updateHandler={setJestSource} value={testsSource} type="typescript" />
-        <SourceCodeEditor updateHandler={setGherkinSource} value={featureSource} type="markdown" />
+        <SourceCodeEditor updateHandler={setJestSource} value={jestSource} type="typescript" />
+        <SourceCodeEditor updateHandler={setGherkinSource} value={gherkinSource} type="markdown" />
       </LineWrapper>
 
       <LineWrapper>
-        <button onClick={genUniqueStep} type="button" disabled={jestSource === ''}>
+        <button
+          onClick={() => void show('typescript', TESTS_NAME, () => getStepsFromSource(jestSource))}
+          type="button"
+          disabled={jestSource === ''}
+        >
           View DEFINED STEPS
         </button>
-        <button onClick={genComment} type="button" disabled={jestSource === ''}>
+        <button
+          onClick={() => void show('typescript', TESTS_NAME, () => genCommentsFromSource(jestSource))}
+          type="button"
+          disabled={jestSource === ''}
+        >
           Generate comments of test code from DEFINED STEPS
         </button>
-        <button onClick={genJest} type="button" disabled={gherkinSource === ''}>
+        <button
+          onClick={() =>
+            void show('typescript', FEATURE_NAME, () =>
+              genTestFromSource({ gherkinSource, testsSource: jestSource }, format)
+            )
+          }
+          type="button"
+          disabled={gherkinSource === ''}
+        >
           Generate test code from Gherkin Document and DEFINED STEPS
         </button>
-        <button onClick={genGherkin} type="button" disabled={jestSource === ''}>
+        <button
+          onClick={() => void show('markdown', TESTS_NAME, () => genDocFromSource(jestSource))}
+          type="button"
+          disabled={jestSource === ''}
+        >
           Generate Gherkin from DEFINED STEPS
         </button>
       </LineWrapper>
-      <LineWrapper>
+      {messages.length > 0 && (
+        <Messages role="alert">
+          {messages.map((message, i) => (
+            <li key={i}>{message}</li>
+          ))}
+        </Messages>
+      )}
+      <LineWrapper aria-busy={isBusy}>
         <ColumnWrapper>
-          <Editor height="40vh" language={type} onMount={(editor) => setEditor(editor)} />
+          <Editor height="40vh" language={type} value={output} onChange={(v) => setOutput(v ?? '')} />
         </ColumnWrapper>
       </LineWrapper>
     </>

@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The title of a test that jbgen testfile generates ends with its feature file and line, such as `add (docs/features/math.feature:3)`, so that a failure in the output of Jest points to its scenario. All commands read titles with and without it, and existing titles stay as they are",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "`jbgen report --json` prints one JSON object with the counts of scenarios and steps, and each failure with its feature file, line, step, expected and received values, and the line of its code in the tests. `runTestsWithSummary()` returns the same object",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Raise the override of glob for Cucumber to 15.0.14 or later, which has no known advisory",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

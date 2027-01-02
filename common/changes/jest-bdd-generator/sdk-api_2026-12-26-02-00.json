@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Everything that the commands do is also a function: import `runTests`, `genDoc`, `genTest` and `genComments` from `jest-bdd-generator`. They have the same options, defaults and path rules as the commands",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The package can be imported from ES modules in Node.js, and TypeScript finds its types with `moduleResolution: node`",
+      "type": "patch"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "Generating tests works on web pages without HTTPS, and `runTests` throws an error when a path does not exist",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

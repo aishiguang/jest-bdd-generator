@@ -11,14 +11,22 @@ export type IStepKey = 'Given' | 'When' | 'Then' | 'Examples' | 'Scenario' | 'Fe
 export type IStep = {
   /** Parameters the step referenced */
   stepParams?: string[];
+  /** The step only has the `return 'pending'` of the generated template, so it is not implemented yet. */
+  isPending?: boolean;
   /** Gherkin keyword */
   key: IStepKey;
+  /** The keyword of the comment when it continues the step before it. `key` has the keyword of that step. */
+  conjunction?: 'And' | 'But' | '*';
   value: string;
   /**
    * Examples data for Scenario Outline.
    * Undefined if not an Outline Scenario.
    */
   examples?: Array<Record<string, string | number>>;
+  /**
+   * For each row of `examples`, the columns whose value is source code, such as `true` or an identifier, and not a string.
+   */
+  codeColumns?: string[][];
   /**
    * Removed special characters from the title to make it suitable for file names or identifiers.
    */
@@ -72,6 +80,10 @@ export type IStep = {
      * The TypeScript statements inside the step.
      */
     statements?: ts.Statement[];
+    /**
+     * The comments after the last statement. They start with the step comment when the step has no code.
+     */
+    comment?: string;
   };
 };
 

@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The copy button of the TestOracle page writes the text of a result that is a React element, in quotes, instead of [object Object]",
+      "type": "patch"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

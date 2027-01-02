@@ -1,0 +1,15 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test keeps the code of steps that are renamed in or removed from the feature file",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "gen-test only changes the tests of the scenarios. Other tests, hooks, variables, comments, timeouts and nested describe() blocks stay as they are",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

@@ -1,0 +1,25 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "TestOracle: the link of the page always has the latest changes, and another link can be pasted into the same tab",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "TestOracle: a link that is cut off or has unknown values shows a message, and a link that an app has encoded opens",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "TestOracle: NaN, -0 and infinite numbers stay in the link",
+      "type": "minor"
+    },
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "The web UI has its styles when a website that is rendered on a server is opened directly",
+      "type": "minor"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}

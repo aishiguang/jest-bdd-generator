@@ -9,8 +9,11 @@ import * as ts from 'typescript';
 // @public
 export type ExampleStep = {
     key: 'Examples' | 'Scenario';
-    examples: Array<Record<string, string | number>>;
+    examples: Array<Record<string, ExampleValue>>;
 } & IStep;
+
+// @public
+export type ExampleValue = string | number | boolean | null;
 
 // Warning: (ae-forgotten-export) The symbol "IArgumentsSearchContext" needs to be exported by the entry point JestToGherkin.d.ts
 //
@@ -20,9 +23,12 @@ export type ICallbackOnFunctionExpression = (node: ts.Expression, callExpression
 // @public
 export type IStep = {
     stepParams?: string[];
+    isPending?: boolean;
     key: IStepKey;
+    conjunction?: 'And' | 'But' | '*';
     value: string;
-    examples?: Array<Record<string, string | number>>;
+    examples?: Array<Record<string, ExampleValue>>;
+    codeColumns?: string[][];
     sanitizedTitle?: string;
     pos: {
         start: {
@@ -93,6 +99,7 @@ export class Transpile {
     // (undocumented)
     sourceFile?: ts.SourceFile;
     get steps(): Step[];
+    get syntaxErrors(): string[];
     transpile(input: string, options?: ts.TranspileOptions): ts.TranspileOutput;
     // (undocumented)
     get uniqueSteps(): Step[];

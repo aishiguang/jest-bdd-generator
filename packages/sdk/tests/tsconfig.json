@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // The tests of the web UI have JSX, and Jest can't read it.
+    "jsx": "react",
+    "baseUrl": "..",
+    // The package itself. Jest finds it through "exports" in package.json.
+    "paths": {
+      "jest-bdd-generator/UI/*": ["./dist/types/UI/*"]
+    }
+  },
+  "include": ["."]
+}

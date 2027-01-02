@@ -4,13 +4,212 @@
 
 ```ts
 
+import { GherkinDocument } from '@cucumber/messages';
+import * as ts from 'typescript';
+
+// @public
+export function compose(options: {
+    pathTestsInput: string;
+}): string;
+
+// @public
+export type ExampleStep = {
+    key: 'Examples' | 'Scenario';
+    examples: Array<Record<string, ExampleValue>>;
+} & IStep;
+
+// @public
+export type ExampleValue = string | number | boolean | null;
+
+// @public
+export function genComments(options?: IGenCommentsOptions): Promise<IGeneratedFile[]>;
+
+// @public
+export function genDoc(options?: IGenDocOptions): Promise<IGeneratedFile[]>;
+
 // @public (undocumented)
-export function runTests(options: {
-    pathFeatureInput?: string;
-    pathTestsInput?: string;
+export function generateComments(options: {
+    pathTestsInput: string;
+}): string;
+
+// @public
+export class GenerateError extends Error {
+    constructor(failures: IFailedFile[], files: IGeneratedFile[]);
+    // (undocumented)
+    readonly failures: IFailedFile[];
+    // (undocumented)
+    readonly files: IGeneratedFile[];
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export function genTest(options?: IGenTestOptions): Promise<IGeneratedFile[]>;
+
+// @public (undocumented)
+export interface IFailedFile {
+    // (undocumented)
+    error: Error;
+    pathInput?: string;
+    // (undocumented)
+    warnings: string[];
+}
+
+// @public (undocumented)
+export interface IGenCommentsOptions {
     pathOutput?: string;
+    pathTestsInput?: string;
+}
+
+// @public (undocumented)
+export interface IGenDocOptions {
+    pathOutput?: string;
+    pathTestsInput?: string;
+}
+
+// @public
+export interface IGeneratedFile {
+    content?: string;
+    // (undocumented)
+    pathInput: string;
+    pathOutput?: string;
+    // (undocumented)
+    warnings: string[];
+}
+
+// @public (undocumented)
+export interface IGenTestOptions {
+    pathGherkinInput?: string;
+    pathOutput?: string;
+    pathTestsInput?: string;
+}
+
+// @public
+export class InputError extends Error {
+    // (undocumented)
+    name: string;
+}
+
+// @public (undocumented)
+export interface IRunTestsOptions {
+    pathFeatureInput?: string;
+    pathOutput?: string;
+    pathTestsInput?: string;
     scenario?: string[];
-}): Promise<boolean>;
+}
+
+// @public
+export type IStep = {
+    stepParams?: string[];
+    isPending?: boolean;
+    key: IStepKey;
+    conjunction?: 'And' | 'But' | '*';
+    value: string;
+    examples?: Array<Record<string, ExampleValue>>;
+    codeColumns?: string[][];
+    sanitizedTitle?: string;
+    pos: {
+        start: {
+            line: number;
+            character: number;
+            pos: number;
+        };
+        end: {
+            line: number;
+            character: number;
+            pos: number;
+        };
+    };
+    host?: string;
+    parent?: string;
+    sourceCode?: {
+        fullText: string;
+        imports?: string[];
+        exports?: string[];
+        statements?: ts.Statement[];
+    };
+};
+
+// @public
+export type IStepKey = 'Given' | 'When' | 'Then' | 'Examples' | 'Scenario' | 'Feature';
+
+// @public
+export class JestToGherkin extends Transpile {
+    constructor();
+    // (undocumented)
+    fileName: string;
+    outputCode(): ReturnType<Transpile['outputCode']>;
+}
+
+// @public (undocumented)
+export type Result = Step & {
+    status?: 'passed' | 'skipped' | 'failed';
+    errors?: string[];
+};
+
+// @public
+export function runTests(options?: IRunTestsOptions): Promise<boolean>;
+
+// @public (undocumented)
+export type Step = ExampleStep | IStep;
+
+// @public (undocumented)
+export class TestGenerator extends TestGeneratorFromSource {
+    // (undocumented)
+    compileKnownSteps(pathTestInput: string): JestToGherkin['output'];
+    generateGherkin(options: {
+        pathTestsInput?: string;
+        pathGherkinInput: string;
+        pathOtherTests?: string[];
+    }): Promise<string | void>;
+    getDefaultTestsPath(pathGherkinInput: string): string;
+}
+
+// @public (undocumented)
+export class TestGeneratorFromSource {
+    compileGherkinFromSource(gherkinDoc: string): GherkinDocument;
+    compileKnownStepsFromSource(source: string, fileName?: string): JestToGherkin['output'];
+    // @deprecated (undocumented)
+    generateGherkinFromSource(steps: Step[], gherkinSource: string): string | undefined;
+    generateJestFromGherkin(steps: Step[], gherkinSource: string, stepsOfOtherFiles?: Step[]): string | undefined;
+    source: string;
+    transpiler?: JestToGherkin;
+    unknownIdentifiers: string[];
+}
+
+// @public (undocumented)
+export class Transpile {
+    constructor(searchSchema?: ISearchCallSchema);
+    callbackOnFnArgument: ICallbackOnFunctionExpression;
+    // Warning: (ae-forgotten-export) The symbol "ICallbackOnFunctionExpression" needs to be exported by the entry point index.d.ts
+    callbackOnStringArgumentFactory: (name: IStepKey) => ICallbackOnFunctionExpression;
+    // @deprecated (undocumented)
+    dealwithSourceMap(input: string): Record<string, string>;
+    generateComments(): string;
+    generateFromKnownSteps(block: ts.Block): Transpile['output'];
+    getComments(block: ts.Block, _lastItem?: Step): Transpile['output'];
+    // (undocumented)
+    getDeclaration(declaration: ts.VariableDeclaration | ts.BindingElement): string[];
+    // (undocumented)
+    groupToScenario(): void;
+    set input(input: string);
+    get input(): string;
+    output: Step[];
+    // @deprecated (undocumented)
+    outputCode(): string;
+    parsePosition(pos: number): Step['pos']['start'];
+    possibleStep: Step[];
+    // Warning: (ae-forgotten-export) The symbol "ISearchCallSchema" needs to be exported by the entry point index.d.ts
+    searchSchema: ISearchCallSchema;
+    source: string;
+    // (undocumented)
+    sourceFile?: ts.SourceFile;
+    get steps(): Step[];
+    get syntaxErrors(): string[];
+    transpile(input: string, options?: ts.TranspileOptions): ts.TranspileOutput;
+    // (undocumented)
+    get uniqueSteps(): Step[];
+}
 
 // (No @packageDocumentation comment for this package)
 

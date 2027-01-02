@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "packageName": "jest-bdd-generator",
+      "comment": "publish to npm automatically after a merge to main",
+      "type": "none"
+    }
+  ],
+  "packageName": "jest-bdd-generator"
+}
