@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /* eslint-disable @ttfe/@typescript-eslint/no-unnecessary-condition */
 import * as ts from 'typescript';
+import { removeFeatureLink } from '../feature-link';
 import { normalizeStepText } from '../step-text';
 import { IStepKey, Step } from '../types';
 export * from '../types';
@@ -625,7 +626,9 @@ export class Transpile {
    */
   callbackOnStringArgumentFactory: (name: IStepKey) => ICallbackOnFunctionExpression = (name) => {
     return (expressionOfArg, callExpression, context) => {
-      const argValue = getTitle(expressionOfArg);
+      // The feature file and the line in the title of a test only point to the scenario.
+      const title = getTitle(expressionOfArg);
+      const argValue = name === 'Scenario' ? removeFeatureLink(title) : title;
       let k: IStepKey, v: string;
       const matchedValue = argValue.match(/^(When|Then|Given) (.+)$/);
       if (matchedValue) {

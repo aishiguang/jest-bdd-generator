@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { removeFeatureLink } from '../feature-link';
 import { ExampleStep, Step } from '../types';
 import { toSingleLine } from '../single-line';
 import { getTitle, ISearchExpressionSchema, Transpile } from '../transpiler';
@@ -209,7 +210,8 @@ export class JestToGherkin extends Transpile {
     });
     this.output.push({
       key: 'Examples',
-      value: getTitle(title),
+      // The same name as the Scenario, without the feature file and the line of a generated title.
+      value: removeFeatureLink(getTitle(title)),
       examples,
       codeColumns,
       pos: {

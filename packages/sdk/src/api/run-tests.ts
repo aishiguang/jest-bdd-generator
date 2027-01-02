@@ -16,12 +16,15 @@ import {
 import { getOutline } from '../jest-execute/feature-outline';
 import { skipDividerLines } from '../divider-lines';
 import {
+  getCodeLocations,
   getRealPath,
   IFeatureScenario,
   setFeatureScenarios,
   setMatchedTests,
   setTestsFiles
 } from '../jest-execute/matched-tests';
+import { ITestsSummary, TestsSummaryCollector } from './tests-summary';
+import { Writable } from 'stream';
 
 /** Cucumber reads each path as a glob, where `[id].test.tsx` has another meaning. */
 function toGlob(fullPath: string): string {
@@ -116,12 +119,40 @@ let lastRun: Promise<unknown> = Promise.resolve();
  * @throws {InputError} when an option is not valid.
  */
 export async function runTests(options: IRunTestsOptions = {}): Promise<boolean> {
-  const run = lastRun.then(() => runTestsNow(options));
+  return (await runInTurn(options, false)).success;
+}
+
+/**
+ * Runs the tests like `runTests`, and returns a summary of the results instead of printing the progress of Cucumber. The
+ * `jbgen report --json` command prints it. The HTML report is written as well.
+ * @returns the counts of the scenarios and steps, and where each failure is in the feature files and the tests.
+ * @throws {InputError} when an option is not valid.
+ */
+export async function runTestsWithSummary(options: IRunTestsOptions = {}): Promise<ITestsSummary> {
+  return runInTurn(options, true);
+}
+
+function runInTurn(options: IRunTestsOptions, isQuiet: boolean): Promise<ITestsSummary> {
+  const run = lastRun.then(() => runTestsNow(options, isQuiet));
   lastRun = run.catch(() => undefined);
   return run;
 }
 
-async function runTestsNow(options: IRunTestsOptions): Promise<boolean> {
+/** A path from the folder of the command, with forward slashes. */
+function toRelativePath(file: string): string {
+  return path.relative(process.cwd(), path.resolve(file)).split(path.sep).join('/');
+}
+
+/** Drops what Cucumber prints, so that only the summary is in the output. */
+function createSilentStream(): Writable {
+  return new Writable({
+    write(_chunk, _encoding, callback) {
+      callback();
+    }
+  });
+}
+
+async function runTestsNow(options: IRunTestsOptions, isQuiet: boolean): Promise<ITestsSummary> {
   const pathFeatureInput = path.resolve(options.pathFeatureInput || getDefaultFeaturesFolder());
   const pathTestsInput = path.resolve(options.pathTestsInput || getDefaultTestsFolder());
   const reportsFolder = path.resolve(options.pathOutput || './docs/reports');
@@ -181,10 +212,23 @@ async function runTestsNow(options: IRunTestsOptions): Promise<boolean> {
   const undo = skipDividerLines(loadGherkinOfCucumber().GherkinClassicTokenMatcher.prototype);
   try {
     setFeatureScenarios(readScenarios(features.files.map((file) => file.path)));
+    getCodeLocations().clear();
     const support = await loadSupport(runConfiguration);
+    const collector = new TestsSummaryCollector();
     // run cucumber, using the support code we loaded already
-    const { success } = await runCucumber({ ...runConfiguration, support });
-    return success;
+    const { success } = await runCucumber(
+      { ...runConfiguration, support },
+      isQuiet ? { stdout: createSilentStream() } : {},
+      collector.onMessage
+    );
+    const locations = new Map(
+      [...getCodeLocations()].map(([id, location]) => [
+        id,
+        { ...location, file: toRelativePath(location.file) }
+      ])
+    );
+    const reports = Object.keys(runConfiguration.formats.files).map(toRelativePath);
+    return collector.getSummary(success, reports, locations, toRelativePath);
   } finally {
     undo();
   }

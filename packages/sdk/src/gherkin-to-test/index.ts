@@ -82,6 +82,8 @@ export class TestGenerator extends TestGeneratorFromSource {
         const other = otherFiles.find((item) => item.steps.some(isTest(missing.title)));
         return other ? [{ ...missing, pathTests: other.file }] : [];
       });
+    // New tests point to their scenario with the path from the folder of the command, i.e. `docs/features/math.feature`.
+    this.featurePath = path.relative(process.cwd(), path.resolve(pathGherkinInput)).split(path.sep).join('/');
     const testingCode = this.generateJestFromGherkin(steps, gherkinSource, stepsOfOtherFiles);
     if (!testingCode) {
       return testingCode;

@@ -2,13 +2,20 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /* eslint-disable @ttfe/@typescript-eslint/no-unnecessary-condition */
 import type { AggregatedResult, AssertionResult } from '@jest/test-result';
+import { removeFeatureLink } from '../feature-link';
 import * as cucumber from '@cucumber/cucumber';
 import type { runCLI } from 'jest';
 import * as path from 'path';
 import * as ts from 'typescript';
 import { CELL_RULE, escapeRegExp, getCodePattern } from '../example-cells';
 import { getOutline } from './feature-outline';
-import { getFeatureScenarios, getNameScore, getRealPath, IFeatureScenario } from './matched-tests';
+import {
+  getCodeLocations,
+  getFeatureScenarios,
+  getNameScore,
+  getRealPath,
+  IFeatureScenario
+} from './matched-tests';
 import { normalizeStepText } from '../step-text';
 import { Step, Result, ExampleStep } from '../types';
 // import { PickleStep } from '@cucumber/messages';
@@ -186,7 +193,10 @@ export class DelegateJest {
     const testResults = results.testResults.filter(
       ({ testFilePath }) => getRealPath(testFilePath) === filename
     );
-    const assertions = testResults.flatMap((result) => result.testResults);
+    // The scenarios are found by their names, without the feature file and the line that generated titles end with.
+    const assertions = testResults.flatMap((result) =>
+      result.testResults.map((assertion) => ({ ...assertion, title: removeFeatureLink(assertion.title) }))
+    );
     if (assertions.length === 0) {
       this.jestError =
         testResults.find((result) => result.failureMessage)?.failureMessage ??
@@ -679,6 +689,17 @@ export function registerDelegates(): void {
 
   cucumber.BeforeStep(({ pickleStep }) => {
     hasStepArgument = pickleStep.argument !== undefined;
+  });
+
+  // `jbgen report --json` shows where the code of a failed step is. The step that ran last is the one that failed.
+  cucumber.AfterStep<StepContext>(function ({ testStepId, result }) {
+    const step = this.jest?.stepsInOrder[this.jest.stepCount - 1];
+    if (result.status === 'FAILED' && step) {
+      getCodeLocations().set(testStepId, {
+        file: this.jest.delegate.filename,
+        line: step.pos.start.line + 1
+      });
+    }
   });
 
   const steps = delegates.flatMap((delegate) => delegate.steps).filter(isDefinableStep);

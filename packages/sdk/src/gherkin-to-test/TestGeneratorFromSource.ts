@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import * as ts from 'typescript';
+import { addFeatureLink, hasFeatureLink } from '../feature-link';
 import { AstBuilder, GherkinClassicTokenMatcher, Parser /*, compile */ } from '@cucumber/gherkin';
 import { GherkinDocument, IdGenerator, Scenario, TableCell /*, PickleStep */ } from '@cucumber/messages';
 import { JestToGherkin } from '../jest-to-gherkin/JestToGherkin';
@@ -172,6 +173,11 @@ export class TestGeneratorFromSource {
    * fail until they are defined or imported.
    */
   unknownIdentifiers: string[] = [];
+  /**
+   * Path of the feature file, i.e. `docs/features/math.feature`. The titles of new tests end with it and the line of
+   * their scenario. Without it, the title is the name of the scenario only.
+   */
+  featurePath?: string;
   /**
    * Read Gherkin source code and generate GherkinDocument object.
    * @param gherkinDoc string of Gherkin soucecode.
@@ -382,8 +388,13 @@ export class TestGeneratorFromSource {
     });
   }
 
+  /** The title of the test of a scenario. */
+  private getTitle(scenario: Scenario, withLink = true): string {
+    return withLink ? addFeatureLink(scenario.name, this.featurePath, scenario.location.line) : scenario.name;
+  }
+
   /** The code of a test for a scenario that has none. */
-  private generateTest(scenario: Scenario, knownSteps: Step[]): string {
+  private generateTest(scenario: Scenario, knownSteps: Step[], withLink = true): string {
     const rows = this.getRows(scenario);
     // The file may only import `it`.
     const isIt = !/\btest\s*[.(`]/.test(this.source) && /\bit\s*[.(`]/.test(this.source);
@@ -392,7 +403,7 @@ export class TestGeneratorFromSource {
     const columns = this.getColumns(rows).map(({ code }) => code);
     const parameters = columns.length > 0 ? `{ ${columns.join(', ')} }` : '';
     const body = this.generateBody(scenario, knownSteps);
-    return `${each}(${JSON.stringify(scenario.name)}, async (${parameters}) => {\n${body}\n});`;
+    return `${each}(${JSON.stringify(this.getTitle(scenario, withLink))}, async (${parameters}) => {\n${body}\n});`;
   }
 
   /** The changes of an existing test for the steps and examples that it doesn't have. */
@@ -404,6 +415,9 @@ export class TestGeneratorFromSource {
   ): ISourceEdit[] {
     const test = getFunction(call);
     const rows = this.getRows(scenario);
+    const [title] = call.arguments;
+    // Titles without the feature file, as in version 0.3, are the user's choice and stay as they are.
+    const hasLink = !!title && ts.isStringLiteralLike(title) && hasFeatureLink(title.text);
     if (!test) {
       // `test.todo('title')` has no code yet. A reference to a function stays.
       return call.arguments.length === 1
@@ -411,13 +425,18 @@ export class TestGeneratorFromSource {
             {
               start: call.getStart(),
               end: call.end,
-              text: this.generateTest(scenario, knownSteps).replace(/;$/, '')
+              text: this.generateTest(scenario, knownSteps, hasLink).replace(/;$/, '')
             }
           ]
         : [];
     }
 
     const edits: ISourceEdit[] = [];
+    const newTitle = this.getTitle(scenario);
+    if (hasLink && title.text !== newTitle && hasFeatureLink(newTitle)) {
+      // The scenario moved to another line.
+      edits.push({ start: title.getStart(), end: title.end, text: JSON.stringify(newTitle) });
+    }
     let parameters: string | undefined;
     if (rows.length > 0 && !hasSameExamples(ownScenario as Partial<ExampleStep>, rows, this.hasJsx)) {
       const { expression } = call;

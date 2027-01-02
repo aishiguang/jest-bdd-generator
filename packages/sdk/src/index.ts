@@ -2,8 +2,9 @@
  * The entry of the SDK for Node.js. Everything that the commands do is here, and the commands only read the options of
  * the command line, call one of these functions, and print the result.
  */
-export { runTests } from './api/run-tests';
+export { runTests, runTestsWithSummary } from './api/run-tests';
 export type { IRunTestsOptions } from './api/run-tests';
+export type { ICodeLocation, ICounts, IFailure, ITestsSummary } from './api/tests-summary';
 export { genDoc } from './api/gen-doc';
 export type { IGenDocOptions } from './api/gen-doc';
 export { genTest } from './api/gen-test';

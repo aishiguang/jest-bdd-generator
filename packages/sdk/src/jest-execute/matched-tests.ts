@@ -67,3 +67,11 @@ export function getNameScore(featureFile: string, testsFile: string): number {
   }
   return current.others.has(tests) ? Number.EPSILON : 0;
 }
+
+/** The tests file and the line of the code of each failed step, by the ID of the test step of Cucumber. */
+const codeLocations = new Map<string, { file: string; line: number }>();
+
+/** The code of the failed steps of the current run. */
+export function getCodeLocations(): Map<string, { file: string; line: number }> {
+  return codeLocations;
+}
