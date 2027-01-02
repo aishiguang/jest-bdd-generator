@@ -3,7 +3,8 @@
  * output of Jest, it shows which scenario to read, also without `jbgen report`. The web UI reads this file too, so it
  * uses no module of Node.js.
  */
-const FEATURE_LINK = / \([^()]*\.feature:\d+\)$/;
+// A folder of the path can have brackets of its own, such as `docs/features/v2 (beta)/math.feature`.
+const FEATURE_LINK = / \((?:[^()]|\([^()]*\))*\.feature:\d+\)$/;
 
 /** The title of a new test: the name of the scenario, and the feature file and line when they are known. */
 export function addFeatureLink(name: string, featurePath: string | undefined, line: number): string {
