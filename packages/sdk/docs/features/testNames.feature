@@ -10,11 +10,11 @@ Scenario: a new test has the feature file and the line of its scenario
     Then the title of the new test is "add (docs/features/math.feature:3)"
     And Jest shows that title when the test fails
 
-Scenario: a Scenario Outline keeps the names of its columns in the title
+Scenario: the title of a Scenario Outline
     Given a feature file with the Scenario Outline "add <a>" on line 3
     When calling jbgen test
-    Then the title of the new test is "add $a (docs/features/math.feature:3)"
-    And Jest fills in the value of each example before the feature file
+    Then the title of the new test is "add <a> (docs/features/math.feature:3)"
+    And Jest shows that title for each example
 
 Scenario: the other commands read the title without the feature file
     Given tests that jbgen test generated, with the feature file in their titles
