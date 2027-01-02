@@ -14,7 +14,7 @@
     "start": "pnpx npm-run-all --parallel build:watch serve",
     "gen-report": "jbgen report pathTestsInput=./tests/successfulMathRound.test.ts pathFeatureInput=./docs/features/successfulMathRound.feature",
     "gen-comments": "jbgen comments pathTestsInput=./tests/noComment.test.ts pathOutput=./generatedComments.test.ts",
-    "gen-test": "jbgen test pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts",
+    "gen-test": "jbgen testfile pathTestsInput=./tests/noImplement.test.ts pathGherkinInput=./docs/features/successfulMathRound.feature pathOutput=./tests/generatedTests.test.ts",
     "gen-doc": "jbgen doc pathTestsInput=./tests/failWithF16Round.test.ts pathOutput=./docs/features/generatedFeature.feature"
   },
   "dependencies": {

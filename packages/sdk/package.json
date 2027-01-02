@@ -49,7 +49,7 @@
   "scripts": {
     "build": "modern build",
     "build:watch": "modern build -w",
-    "build:test": "npx gen-test pathTestsinput=./tests/generateTests.test.ts pathGherkinInput=./docs/features/generateTests.feature pathOutput=./tests/generateTests.test.ts",
+    "build:test": "npx jbgen testfile pathTestsInput=./tests/generateTests.test.ts pathGherkinInput=./docs/features/generateTests.feature pathOutput=./tests/generateTests.test.ts",
     "dev": "modern dev",
     "test": "npx jest generateTests changelog_1_x genReport edgeCases pathRules andSteps sdkApi dividerLines genDoc escapedSteps largerProjects reportAgreesWithJest repeatedGenTest keepOwnCode oracleLink userStories testGeneration updateFrom03 jsxCells testNames jsonReport tests/UI",
     "test:publish": "npx jest publish",

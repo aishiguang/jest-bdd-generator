@@ -22,6 +22,9 @@ export interface ICommand<Opt, Ret> {
 /** The names from before `jbgen`, i.e. `gen-report`. They have no subcommands. */
 const OLD_NAME = /^gen-(\w+)$/;
 
+/** The subcommand of `jbgen` for each old name. `gen-test` writes a tests file, so its subcommand is `testfile`. */
+const NEW_SUBCOMMANDS: Record<string, string> = { test: 'testfile' };
+
 function getBinName(): string {
   return path.basename(process.argv[1], '.js');
 }
@@ -37,7 +40,7 @@ function warnAboutOldName(): void {
   const [oldName, subcommand] = getBinName().match(OLD_NAME) ?? [];
   if (oldName) {
     console.warn(
-      `Warning: ${oldName} will be removed in a later version. Run jbgen ${subcommand} instead, with the same options.`
+      `Warning: ${oldName} will be removed in a later version. Run jbgen ${NEW_SUBCOMMANDS[subcommand] ?? subcommand} instead, with the same options.`
     );
   }
 }

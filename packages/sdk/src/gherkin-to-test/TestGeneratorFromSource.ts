@@ -66,7 +66,7 @@ function toVariableName(column: string): string {
 /** The code of a step that is not implemented yet. */
 const TODO = [`  // TODO: implement assertions here;`, `  return 'pending';`, ``];
 
-/** A step that `jbgen test` wrote, and nobody changed. */
+/** A step that `jbgen testfile` wrote, and nobody changed. */
 const TEMPLATE = /^\s*\/\/@[^\n]+\s+\/\/ TODO: implement assertions here;?\s+return ['"]pending['"];?\s*$/;
 
 /** A test of the source code, and the scenario that it implements. */

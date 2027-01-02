@@ -10,8 +10,8 @@ const COMMANDS: Record<string, { description: string; execute: () => Promise<unk
     description: 'Generate a Gherkin feature file from the tests',
     execute: () => import('./gen-doc')
   },
-  test: {
-    description: 'Generate the tests from a Gherkin feature file',
+  testfile: {
+    description: 'Generate or update the tests file of a Gherkin feature file',
     execute: () => import('./gen-test')
   },
   comments: {
